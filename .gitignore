@@ -4,3 +4,7 @@ renders/
 *.mp4
 *.wav
 tmp/
+# Renderer: PBRT builds outside the repo by default; if anyone builds
+# in-tree, keep the build dir and generated .pbrt files untracked.
+build/
+*.pbrt

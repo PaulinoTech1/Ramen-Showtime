@@ -73,6 +73,18 @@ and its timeline state lives only in the browser tab that built it.
 A separate copy of the editor also exists as a Muse web artifact
 named "Ramen Show time"; `app/` is the repo-owned source.
 
+## Renderer (offline path tracing, Phase 1)
+
+`renderer/` is the offline renderer: PBRT-v4 (pinned commit, fetched
+at build time, never vendored here) as the integrator core, plus our
+layer: a JSON scene format, a converter to PBRT scene files, a
+frame renderer, and a clip pipeline that stitches rendered frames to
+video. Phase 1 proves the core and the pipeline end to end on a
+Cornell box: deterministic renders, `path` / `bdpt` /
+`ambientocclusion` integrators, and a 24-frame proof clip. Details,
+build instructions, and the render-machine rule (PS5Killer renders,
+the VM only proves correctness) are in `renderer/README.md`.
+
 ## Audio provenance (summary)
 
 - Rooster crow: public domain (alys, via PDSounds.org).
