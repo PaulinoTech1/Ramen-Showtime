@@ -63,13 +63,15 @@ AI video is what the VM pipeline produces now.
 
 ## Ramen Show time (the editor app)
 
-The timeline editor is a Muse web artifact named "Ramen Show time",
-not source in this repo. It edits clips on a timeline with audio
-tracks and exports an EDL plus project JSON. It does not render video
-files; rendering an EDL back into a video is done with the scripts
-here. The app is client-only: nothing entered in it is saved
-server-side, and its timeline state lives only in the browser tab
-that built it.
+The timeline editor lives in this repo as original source under
+`app/`: open `app/index.html` in a browser, no build step, no
+dependencies. It edits clips on a timeline with audio tracks and
+exports an EDL plus project JSON. It does not render video files;
+rendering an EDL back into a video is done with the scripts here.
+The app is client-only: nothing entered in it is saved server-side,
+and its timeline state lives only in the browser tab that built it.
+A separate copy of the editor also exists as a Muse web artifact
+named "Ramen Show time"; `app/` is the repo-owned source.
 
 ## Audio provenance (summary)
 

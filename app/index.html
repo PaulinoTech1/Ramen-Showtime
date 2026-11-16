@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ramen Show time</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header id="toolbar">
+  <div class="toolbar-group">
+    <h1>Ramen Show time</h1>
+    <label class="toolbar-field">Project
+      <input type="text" id="project-title" value="Untitled" size="18">
+    </label>
+    <label class="toolbar-field">FPS
+      <select id="fps-select">
+        <option value="24">24</option>
+        <option value="30" selected>30</option>
+        <option value="60">60</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="toolbar-group" aria-label="Transport">
+    <button type="button" id="btn-start" title="Go to start">|&#9664;</button>
+    <button type="button" id="btn-back10" title="Back 10 frames">&#9664;&#9664; 10f</button>
+    <button type="button" id="btn-back1" title="Back 1 frame">&#9664; 1f</button>
+    <button type="button" id="btn-play" title="Play or pause">&#9654; Play</button>
+    <button type="button" id="btn-fwd1" title="Forward 1 frame">1f &#9654;</button>
+    <button type="button" id="btn-fwd10" title="Forward 10 frames">10f &#9654;&#9654;</button>
+    <button type="button" id="btn-end" title="Go to end">&#9654;|</button>
+    <span id="playhead-readout" class="readout" title="Playhead timecode">00:00:00:00</span>
+    <span id="duration-readout" class="readout" title="Timeline duration">/ 00:00:30:00</span>
+  </div>
+
+  <div class="toolbar-group" aria-label="Timeline view">
+    <label class="toolbar-field">Zoom
+      <input type="range" id="zoom-slider" min="6" max="160" step="1" value="40">
+      <span id="zoom-readout" class="readout">40 px/s</span>
+    </label>
+    <button type="button" id="btn-snap" aria-pressed="true">Snap: ON</button>
+  </div>
+
+  <div class="toolbar-group" aria-label="Edit">
+    <button type="button" id="btn-split">Split at playhead</button>
+    <button type="button" id="btn-duplicate">Duplicate</button>
+    <button type="button" id="btn-delete">Delete clip</button>
+    <button type="button" id="btn-setin">Set In</button>
+    <button type="button" id="btn-setout">Set Out</button>
+    <button type="button" id="btn-marker">+ Marker</button>
+  </div>
+
+  <div class="toolbar-group" aria-label="File">
+    <button type="button" id="btn-import">Import media</button>
+    <button type="button" id="btn-edl">Export EDL</button>
+    <button type="button" id="btn-json">Export project JSON</button>
+    <button type="button" id="btn-load">Load project JSON</button>
+  </div>
+</header>
+
+<div id="notice" role="status" aria-live="polite">Ready. Import media files to replace the placeholders.</div>
+
+<main>
+  <div id="workspace">
+    <section id="monitor-panel" aria-label="Preview monitor">
+      <div id="monitor">
+        <video id="preview-video" playsinline preload="auto"></video>
+        <div id="monitor-black"><span id="monitor-black-label">NO CLIP &mdash; GAP</span></div>
+        <div id="monitor-clip-label"></div>
+        <div id="monitor-tc">00:00:00:00</div>
+      </div>
+      <div id="meters" aria-label="Output meters">
+        <div class="meter-row">
+          <span class="meter-label">L</span>
+          <div class="meter-bar"><div class="meter-fill" id="meter-l"></div></div>
+        </div>
+        <div class="meter-row">
+          <span class="meter-label">R</span>
+          <div class="meter-bar"><div class="meter-fill" id="meter-r"></div></div>
+        </div>
+        <span id="meter-db" class="readout">-&infin; dB</span>
+        <span id="meter-clip" class="meter-clip-flag" hidden>CLIP</span>
+      </div>
+    </section>
+
+    <aside id="inspector-panel" aria-label="Inspector">
+      <h2>Inspector</h2>
+      <div id="inspector-empty">No clip selected. Click a clip on the timeline to edit it here.</div>
+      <div id="inspector-form" hidden>
+        <div class="field">
+          <span class="field-label">Clip</span>
+          <span id="insp-name" class="field-value"></span>
+        </div>
+        <div class="field">
+          <span class="field-label">Media</span>
+          <span id="insp-media" class="field-value"></span>
+        </div>
+        <div class="field">
+          <label class="field-label" for="insp-track">Track</label>
+          <select id="insp-track">
+            <option value="V1">V1 (video)</option>
+            <option value="A1">A1 (audio)</option>
+            <option value="A2">A2 (cluck / SFX)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="insp-start">Start (seconds)</label>
+          <input type="number" id="insp-start" step="0.001" min="0">
+          <span id="insp-start-tc" class="readout"></span>
+        </div>
+        <div class="field button-row">
+          <button type="button" id="btn-nudge-back-s" title="Move clip back 1 second">&minus;1s</button>
+          <button type="button" id="btn-nudge-back-f" title="Move clip back 1 frame">&minus;1f</button>
+          <button type="button" id="btn-nudge-fwd-f" title="Move clip forward 1 frame">+1f</button>
+          <button type="button" id="btn-nudge-fwd-s" title="Move clip forward 1 second">+1s</button>
+          <button type="button" id="btn-start-playhead">Set start = playhead</button>
+        </div>
+        <div class="field">
+          <label class="field-label" for="insp-in">Source In (s)</label>
+          <input type="number" id="insp-in" step="0.001" min="0">
+        </div>
+        <div class="field">
+          <label class="field-label" for="insp-out">Source Out (s)</label>
+          <input type="number" id="insp-out" step="0.001" min="0">
+        </div>
+        <div class="field">
+          <span class="field-label">Duration</span>
+          <span id="insp-duration" class="field-value"></span>
+        </div>
+        <div class="field">
+          <label class="field-label" for="insp-gain">Gain (dB)</label>
+          <input type="range" id="insp-gain" min="-60" max="12" step="0.5" value="0">
+          <input type="number" id="insp-gain-num" min="-60" max="12" step="0.5" value="0">
+        </div>
+        <div class="field">
+          <label class="field-label" for="insp-fadein">Fade in (s)</label>
+          <input type="number" id="insp-fadein" step="0.05" min="0" value="0">
+        </div>
+        <div class="field">
+          <label class="field-label" for="insp-fadeout">Fade out (s)</label>
+          <input type="number" id="insp-fadeout" step="0.05" min="0" value="0">
+        </div>
+        <div class="field">
+          <label class="field-label" for="insp-pan">Pan</label>
+          <input type="range" id="insp-pan" min="-1" max="1" step="0.01" value="0">
+          <span id="insp-pan-readout" class="readout">0.00 (center)</span>
+        </div>
+        <div class="field">
+          <label class="field-label" for="insp-offset">Audio offset (ms)</label>
+          <input type="number" id="insp-offset" step="1" value="0">
+        </div>
+        <div class="field button-row">
+          <button type="button" id="btn-mute" aria-pressed="false">Mute: OFF</button>
+          <button type="button" id="btn-solo" aria-pressed="false">Solo: OFF</button>
+          <button type="button" id="btn-normalize">Normalize to &minus;1 dB</button>
+        </div>
+        <p id="insp-note" class="inspector-note"></p>
+      </div>
+    </aside>
+  </div>
+
+  <section id="bin-panel" aria-label="Media bin">
+    <h2>Media bin</h2>
+    <div id="bin-drop">
+      <p>Drop video (MP4, MOV, WebM) or audio (MP3, WAV, OGG) files here, or use Import media.</p>
+      <input type="file" id="file-input" multiple accept="video/*,audio/*,.mp4,.mov,.webm,.mp3,.wav,.ogg">
+    </div>
+    <ul id="bin-list"></ul>
+  </section>
+
+  <section id="timeline-panel" aria-label="Timeline">
+    <div id="timeline-grid">
+      <div id="timeline-corner"><span>TRACKS</span></div>
+      <div id="ruler-scroll">
+        <div id="ruler-inner">
+          <canvas id="ruler-canvas" height="30"></canvas>
+          <div id="markers-layer"></div>
+          <div id="ruler-playhead"></div>
+        </div>
+      </div>
+      <div id="lane-labels">
+        <div class="lane-label" data-track="V1"><strong>V1</strong><span>VIDEO</span></div>
+        <div class="lane-label" data-track="A1"><strong>A1</strong><span>AUDIO</span></div>
+        <div class="lane-label" data-track="A2"><strong>A2</strong><span>CLUCK / SFX</span></div>
+      </div>
+      <div id="lanes-scroll">
+        <div id="lanes-inner">
+          <div class="lane" id="lane-V1" data-track="V1"></div>
+          <div class="lane" id="lane-A1" data-track="A1"></div>
+          <div class="lane" id="lane-A2" data-track="A2"></div>
+          <div id="lanes-playhead"></div>
+        </div>
+      </div>
+    </div>
+    <p class="timeline-hint">Drag a clip to move it. Drag its edge handles to trim. Arrow keys move the focused clip (Shift = 1 second). Typed Start values bypass snap exactly.</p>
+  </section>
+</main>
+
+<input type="file" id="project-input" accept=".json,application/json" hidden>
+
+<script src="timeline-core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
