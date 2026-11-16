@@ -70,10 +70,21 @@ renders/depths-of-darkness.mp4`
 - Iteration 3 (~11:05 EST): cinematic lighting revision plus forge
   fire crackle mixed in.
 - Iteration 4 (~11:11 EST): ramen spilled on the floor plus a touch
-  of blood on the ground. "Extremely close." Current reference
-  render: `depths-of-darkness-ramen-floor-mix.mp4` (720p) and its
+  of blood on the ground. "Extremely close." Reference render:
+  `depths-of-darkness-ramen-floor-mix.mp4` (720p) and its
   1080p upscale `depths-of-darkness-ramen-floor-1080p.mp4`.
   (Renders are outputs; they are not tracked in this repo.)
+- Fall stitch v1 (~11:55 EST): fall clip trimmed to 7s plus a 0.5s
+  crossfade into the Iteration 4 render, 16.5s. Superseded.
+- Fall stitch v2 (~12:30 EST): dissolve dropped for a hard match cut
+  at the impact splash peak. Boss: the transition was horrible.
+  Superseded.
+- Fall stitch v3 (~12:39 EST): fall clip regenerated to end on the
+  same wide shot the scene opens on (blank lanterns, no flames at
+  the end), full fall clip plus a hard cut, built at 1080p, 20s,
+  audio silent through the fall with the verified mix from 10s.
+  APPROVED (~12:42 EST, "That's the one!"). CANONICAL:
+  `depths-of-darkness-fall-stitch-v3-1080p.mp4`.
 
 ## Other generated clips (specs owed)
 
