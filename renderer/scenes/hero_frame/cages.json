@@ -1,0 +1,4158 @@
+{
+ "source": "forge-export hero_pose parts, clip black_flame_burst key 2 t=0.70s",
+ "weldEpsilon": 1e-06,
+ "weldNote": "Position-only weld, first occurrence wins. UVs/normals are NOT in this file: loopsubdiv takes positions+indices only and outputs no UVs; plymesh parts keep UVs/normals in their PLY files. The positions/indices arrays for plymesh parts are reference only; the assembly must use the PLY.",
+ "partCount": 42,
+ "loopsubdivParts": [
+  "beak_lower",
+  "beak_upper",
+  "belly",
+  "body",
+  "crest",
+  "head",
+  "tail",
+  "wing",
+  "wing_mirror"
+ ],
+ "plymeshParts": [
+  "armor_chest",
+  "armor_shoulder",
+  "armor_shoulder_mirror",
+  "battle_scar",
+  "black_flame_0",
+  "black_flame_0_mirror",
+  "black_flame_1",
+  "black_flame_1_mirror",
+  "black_flame_2",
+  "black_flame_2_mirror",
+  "black_flame_3",
+  "black_flame_3_mirror",
+  "black_flame_4",
+  "black_flame_4_mirror",
+  "black_flame_5",
+  "black_flame_5_mirror",
+  "brow",
+  "brow_mirror",
+  "crest_side",
+  "crest_side_mirror",
+  "eye",
+  "eye_mirror",
+  "foot",
+  "foot_mirror",
+  "iris",
+  "iris_mirror",
+  "leg",
+  "leg_mirror",
+  "shine",
+  "shine_mirror",
+  "tail_side",
+  "tail_side_mirror",
+  "wattle"
+ ],
+ "totalOutputTriangles": 3934,
+ "parts": {
+  "armor_chest": {
+   "plyFile": "parts/armor_chest.ply",
+   "materialId": "goldDeep",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 5,
+   "weldedVertices": 5,
+   "triangles": 3,
+   "outputTriangles": 3,
+   "boundaryEdges": 5,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.20124611456300756,
+   "positions": [
+    [
+     -0.2800000011920929,
+     1.6515620946884155,
+     0.7896698713302612
+    ],
+    [
+     -0.18000000715255737,
+     1.3132728338241577,
+     0.9127970933914185
+    ],
+    [
+     0.0,
+     1.2287005186080933,
+     0.9435788989067078
+    ],
+    [
+     0.18000000715255737,
+     1.3132728338241577,
+     0.9127970933914185
+    ],
+    [
+     0.2800000011920929,
+     1.6515620946884155,
+     0.7896698713302612
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    0,
+    2,
+    3,
+    3,
+    4,
+    0
+   ]
+  },
+  "armor_shoulder": {
+   "plyFile": "parts/armor_shoulder.ply",
+   "materialId": "flame",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 5,
+   "weldedVertices": 5,
+   "triangles": 3,
+   "outputTriangles": 3,
+   "boundaryEdges": 5,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.1811077537749361,
+   "positions": [
+    [
+     0.5950338840484619,
+     1.914035439491272,
+     0.2065974473953247
+    ],
+    [
+     0.5562713146209717,
+     1.7422785758972168,
+     0.24898920953273773
+    ],
+    [
+     0.8736990690231323,
+     1.5743645429611206,
+     0.12311432510614395
+    ],
+    [
+     1.0208592414855957,
+     1.7170546054840088,
+     0.03376424312591553
+    ],
+    [
+     0.8257936239242554,
+     1.9548242092132568,
+     0.09220243245363235
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    0,
+    2,
+    3,
+    3,
+    4,
+    0
+   ]
+  },
+  "armor_shoulder_mirror": {
+   "plyFile": "parts/armor_shoulder_mirror.ply",
+   "materialId": "flame",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 5,
+   "weldedVertices": 5,
+   "triangles": 3,
+   "outputTriangles": 3,
+   "boundaryEdges": 5,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.1811077537749361,
+   "positions": [
+    [
+     -0.5950338840484619,
+     1.914035439491272,
+     0.2065974473953247
+    ],
+    [
+     -0.8736990690231323,
+     1.5743645429611206,
+     0.12311432510614395
+    ],
+    [
+     -0.5562713146209717,
+     1.7422785758972168,
+     0.24898920953273773
+    ],
+    [
+     -1.0208592414855957,
+     1.7170546054840088,
+     0.03376424312591553
+    ],
+    [
+     -0.8257936239242554,
+     1.9548242092132568,
+     0.09220243245363235
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    0,
+    3,
+    1,
+    3,
+    0,
+    4
+   ]
+  },
+  "battle_scar": {
+   "plyFile": "parts/battle_scar.ply",
+   "materialId": "flame",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 3,
+   "weldedVertices": 3,
+   "triangles": 1,
+   "outputTriangles": 1,
+   "boundaryEdges": 3,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.04924434910834153,
+   "positions": [
+    [
+     0.20650768280029297,
+     2.3202075958251953,
+     0.6680873036384583
+    ],
+    [
+     0.2487938553094864,
+     2.3378710746765137,
+     0.6500626802444458
+    ],
+    [
+     0.26758769154548645,
+     2.534972667694092,
+     0.6154542565345764
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2
+   ]
+  },
+  "beak_lower": {
+   "plyFile": "parts/beak_lower.ply",
+   "materialId": "beak",
+   "shape": "loopsubdiv",
+   "levels": 1,
+   "rationale": "hard edge; L1 only",
+   "plyVertices": 17,
+   "weldedVertices": 6,
+   "triangles": 8,
+   "outputTriangles": 32,
+   "boundaryEdges": 0,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.053999958684546774,
+   "positions": [
+    [
+     -0.09000000357627869,
+     2.2558774948120117,
+     0.6078662276268005
+    ],
+    [
+     -5.51091050576101e-18,
+     2.2092528343200684,
+     0.5806240439414978
+    ],
+    [
+     0.0,
+     2.1335206031799316,
+     0.8172791600227356
+    ],
+    [
+     0.09000000357627869,
+     2.2558774948120117,
+     0.6078662276268005
+    ],
+    [
+     1.653273151728303e-17,
+     2.302502393722534,
+     0.6351084113121033
+    ],
+    [
+     0.0,
+     2.2558774948120117,
+     0.6078662276268005
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    1,
+    3,
+    2,
+    3,
+    4,
+    2,
+    4,
+    0,
+    2,
+    5,
+    1,
+    0,
+    5,
+    3,
+    1,
+    5,
+    4,
+    3,
+    5,
+    0,
+    4
+   ]
+  },
+  "beak_upper": {
+   "plyFile": "parts/beak_upper.ply",
+   "materialId": "beak",
+   "shape": "loopsubdiv",
+   "levels": 1,
+   "rationale": "hard hook edge; L1 only",
+   "plyVertices": 25,
+   "weldedVertices": 10,
+   "triangles": 16,
+   "outputTriangles": 64,
+   "boundaryEdges": 0,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.09099996493986375,
+   "positions": [
+    [
+     -0.12999999523162842,
+     2.385695219039917,
+     0.5867151618003845
+    ],
+    [
+     -7.960203880059101e-18,
+     2.2974367141723633,
+     0.6088833808898926
+    ],
+    [
+     -0.07500000298023224,
+     2.439413070678711,
+     0.8005828261375427
+    ],
+    [
+     -4.5924256971943795e-18,
+     2.3869147300720215,
+     0.8001843094825745
+    ],
+    [
+     0.12999999523162842,
+     2.385695219039917,
+     0.5867151618003845
+    ],
+    [
+     0.07500000298023224,
+     2.439413070678711,
+     0.8005828261375427
+    ],
+    [
+     2.3880613294538528e-17,
+     2.4739537239074707,
+     0.5645469427108765
+    ],
+    [
+     1.3777276264402526e-17,
+     2.4919116497039795,
+     0.8009814023971558
+    ],
+    [
+     0.0,
+     2.3825745582580566,
+     0.9977993965148926
+    ],
+    [
+     0.0,
+     2.385695219039917,
+     0.5867151618003845
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    1,
+    3,
+    2,
+    1,
+    4,
+    3,
+    4,
+    5,
+    3,
+    4,
+    6,
+    5,
+    6,
+    7,
+    5,
+    6,
+    0,
+    7,
+    0,
+    2,
+    7,
+    2,
+    3,
+    8,
+    3,
+    5,
+    8,
+    5,
+    7,
+    8,
+    7,
+    2,
+    8,
+    9,
+    1,
+    0,
+    9,
+    4,
+    1,
+    9,
+    6,
+    4,
+    9,
+    0,
+    6
+   ]
+  },
+  "belly": {
+   "plyFile": "parts/belly.ply",
+   "materialId": "goldLight",
+   "shape": "loopsubdiv",
+   "levels": 2,
+   "rationale": "breast mass; L2 matches body smoothness",
+   "plyVertices": 33,
+   "weldedVertices": 20,
+   "triangles": 36,
+   "outputTriangles": 576,
+   "boundaryEdges": 0,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 1.5077850852594549e-16,
+   "minDistinctDistance": 0.3238549158234187,
+   "positions": [
+    [
+     -4.6162607225691735e-33,
+     1.0945630073547363,
+     0.5357019305229187
+    ],
+    [
+     -0.37697646021842957,
+     1.17404305934906,
+     0.3344539403915405
+    ],
+    [
+     -5.3308253454743357e-17,
+     1.118660569190979,
+     0.1822919100522995
+    ],
+    [
+     -0.37697646021842957,
+     1.2848079204559326,
+     0.638778030872345
+    ],
+    [
+     0.0,
+     1.3401904106140137,
+     0.7909400463104248
+    ],
+    [
+     0.37697646021842957,
+     1.2848079204559326,
+     0.638778030872345
+    ],
+    [
+     0.37697646021842957,
+     1.17404305934906,
+     0.3344539403915405
+    ],
+    [
+     -0.5331252217292786,
+     1.4766896963119507,
+     0.15292243659496307
+    ],
+    [
+     -7.538925426297274e-17,
+     1.398367166519165,
+     -0.06226717680692673
+    ],
+    [
+     -0.5331252217292786,
+     1.633334994316101,
+     0.5833016633987427
+    ],
+    [
+     0.0,
+     1.7116576433181763,
+     0.7984912395477295
+    ],
+    [
+     0.5331252217292786,
+     1.633334994316101,
+     0.5833016633987427
+    ],
+    [
+     0.5331252217292786,
+     1.4766896963119507,
+     0.15292243659496307
+    ],
+    [
+     -0.37697646021842957,
+     1.8252167701721191,
+     0.09744607657194138
+    ],
+    [
+     -5.3308253454743357e-17,
+     1.769834280014038,
+     -0.05471595376729965
+    ],
+    [
+     -0.37697646021842957,
+     1.9359817504882812,
+     0.40177014470100403
+    ],
+    [
+     0.0,
+     1.9913641214370728,
+     0.5539321899414062
+    ],
+    [
+     0.37697646021842957,
+     1.9359817504882812,
+     0.40177014470100403
+    ],
+    [
+     0.37697646021842957,
+     1.8252167701721191,
+     0.09744607657194138
+    ],
+    [
+     -3.2644504203392926e-17,
+     2.0154616832733154,
+     0.20052216947078705
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    0,
+    3,
+    1,
+    0,
+    4,
+    3,
+    0,
+    5,
+    4,
+    0,
+    6,
+    5,
+    0,
+    2,
+    6,
+    2,
+    1,
+    7,
+    2,
+    7,
+    8,
+    1,
+    3,
+    9,
+    1,
+    9,
+    7,
+    3,
+    4,
+    10,
+    3,
+    10,
+    9,
+    4,
+    5,
+    11,
+    4,
+    11,
+    10,
+    5,
+    6,
+    12,
+    5,
+    12,
+    11,
+    6,
+    2,
+    8,
+    6,
+    8,
+    12,
+    8,
+    7,
+    13,
+    8,
+    13,
+    14,
+    7,
+    9,
+    15,
+    7,
+    15,
+    13,
+    9,
+    10,
+    16,
+    9,
+    16,
+    15,
+    10,
+    11,
+    17,
+    10,
+    17,
+    16,
+    11,
+    12,
+    18,
+    11,
+    18,
+    17,
+    12,
+    8,
+    14,
+    12,
+    14,
+    18,
+    14,
+    13,
+    19,
+    13,
+    15,
+    19,
+    15,
+    16,
+    19,
+    16,
+    17,
+    19,
+    17,
+    18,
+    19,
+    18,
+    14,
+    19
+   ]
+  },
+  "black_flame_0": {
+   "plyFile": "parts/black_flame_0.ply",
+   "materialId": "flame",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 10,
+   "weldedVertices": 8,
+   "triangles": 6,
+   "outputTriangles": 6,
+   "boundaryEdges": 8,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.2095858147968674,
+   "positions": [
+    [
+     0.46661949157714844,
+     2.428007125854492,
+     0.31871306896209717
+    ],
+    [
+     0.22235706448554993,
+     1.9324750900268555,
+     0.4497376084327698
+    ],
+    [
+     0.4849587678909302,
+     1.8398404121398926,
+     0.4051401615142822
+    ],
+    [
+     0.7935206294059753,
+     2.256402015686035,
+     0.15335601568222046
+    ],
+    [
+     0.6165152192115784,
+     2.2154881954193115,
+     0.25786131620407104
+    ],
+    [
+     1.1593340635299683,
+     2.995687961578369,
+     -0.05369843170046806
+    ],
+    [
+     1.2776963710784912,
+     3.3312249183654785,
+     0.0340355709195137
+    ],
+    [
+     0.7916441559791565,
+     2.685590982437134,
+     0.15989162027835846
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    2,
+    3,
+    4,
+    0,
+    2,
+    4,
+    4,
+    5,
+    6,
+    4,
+    6,
+    7,
+    4,
+    7,
+    0
+   ]
+  },
+  "black_flame_0_mirror": {
+   "plyFile": "parts/black_flame_0_mirror.ply",
+   "materialId": "flame",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 8,
+   "weldedVertices": 8,
+   "triangles": 6,
+   "outputTriangles": 6,
+   "boundaryEdges": 8,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.19723522754109662,
+   "positions": [
+    [
+     -0.3950248956680298,
+     2.4243404865264893,
+     0.22813548147678375
+    ],
+    [
+     -0.4861401319503784,
+     1.84153151512146,
+     0.41064101457595825
+    ],
+    [
+     -0.22235706448554993,
+     1.9324750900268555,
+     0.4497376084327698
+    ],
+    [
+     -0.5946997404098511,
+     2.242302417755127,
+     0.29888448119163513
+    ],
+    [
+     -0.7748672366142273,
+     2.3224313259124756,
+     0.2943274676799774
+    ],
+    [
+     -0.7938135862350464,
+     3.5250184535980225,
+     -0.04114419221878052
+    ],
+    [
+     -0.8879448175430298,
+     3.1947720050811768,
+     0.12621858716011047
+    ],
+    [
+     -0.6466556191444397,
+     2.7471299171447754,
+     0.1458941251039505
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    1,
+    3,
+    4,
+    0,
+    3,
+    1,
+    3,
+    5,
+    6,
+    3,
+    7,
+    5,
+    3,
+    0,
+    7
+   ]
+  },
+  "black_flame_1": {
+   "plyFile": "parts/black_flame_1.ply",
+   "materialId": "flame",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 10,
+   "weldedVertices": 8,
+   "triangles": 6,
+   "outputTriangles": 6,
+   "boundaryEdges": 8,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.21463227386340347,
+   "positions": [
+    [
+     0.9761132001876831,
+     2.0065114498138428,
+     -0.06480444222688675
+    ],
+    [
+     0.6319295167922974,
+     1.6319820880889893,
+     0.20678141713142395
+    ],
+    [
+     0.8289562463760376,
+     1.4545952081680298,
+     0.11023619771003723
+    ],
+    [
+     1.1665887832641602,
+     1.7248859405517578,
+     -0.2876463234424591
+    ],
+    [
+     1.0242148637771606,
+     1.7541229724884033,
+     -0.12971635162830353
+    ],
+    [
+     1.6858153343200684,
+     2.2533020973205566,
+     -0.7308284640312195
+    ],
+    [
+     1.94178307056427,
+     2.5105879306793213,
+     -0.7452027797698975
+    ],
+    [
+     1.3104820251464844,
+     2.119337558746338,
+     -0.3559759259223938
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    2,
+    3,
+    4,
+    0,
+    2,
+    4,
+    4,
+    5,
+    6,
+    4,
+    6,
+    7,
+    4,
+    7,
+    0
+   ]
+  },
+  "black_flame_1_mirror": {
+   "plyFile": "parts/black_flame_1_mirror.ply",
+   "materialId": "flame",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 11,
+   "weldedVertices": 8,
+   "triangles": 6,
+   "outputTriangles": 6,
+   "boundaryEdges": 8,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.19588550684433104,
+   "positions": [
+    [
+     -0.8680669069290161,
+     2.0334994792938232,
+     -0.1329146772623062
+    ],
+    [
+     -0.8323181867599487,
+     1.4562734365463257,
+     0.11526087671518326
+    ],
+    [
+     -0.6319295167922974,
+     1.6319820880889893,
+     0.20678141713142395
+    ],
+    [
+     -1.0182479619979858,
+     1.7986828088760376,
+     -0.0837809219956398
+    ],
+    [
+     -1.203026533126831,
+     1.819036602973938,
+     -0.1455363631248474
+    ],
+    [
+     -1.423677682876587,
+     2.977810859680176,
+     -0.6820155382156372
+    ],
+    [
+     -1.4807246923446655,
+     2.6322553157806396,
+     -0.48195862770080566
+    ],
+    [
+     -1.1582612991333008,
+     2.263721227645874,
+     -0.32920461893081665
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    1,
+    3,
+    4,
+    0,
+    3,
+    1,
+    3,
+    5,
+    6,
+    3,
+    7,
+    5,
+    3,
+    0,
+    7
+   ]
+  },
+  "black_flame_2": {
+   "plyFile": "parts/black_flame_2.ply",
+   "materialId": "flame",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 11,
+   "weldedVertices": 8,
+   "triangles": 6,
+   "outputTriangles": 6,
+   "boundaryEdges": 8,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.1941892037453324,
+   "positions": [
+    [
+     0.9561058282852173,
+     1.5420513153076172,
+     -0.43721163272857666
+    ],
+    [
+     0.7986447215080261,
+     1.350213885307312,
+     -0.07290806621313095
+    ],
+    [
+     0.8682923913002014,
+     1.1163018941879272,
+     -0.21200768649578094
+    ],
+    [
+     0.960173487663269,
+     1.200000524520874,
+     -0.6527497172355652
+    ],
+    [
+     0.934400200843811,
+     1.2922120094299316,
+     -0.48380526900291443
+    ],
+    [
+     1.159623384475708,
+     1.4456640481948853,
+     -1.2322896718978882
+    ],
+    [
+     1.335468053817749,
+     1.608565092086792,
+     -1.3686046600341797
+    ],
+    [
+     1.0640937089920044,
+     1.500348448753357,
+     -0.7929016351699829
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    2,
+    3,
+    4,
+    0,
+    2,
+    4,
+    4,
+    5,
+    6,
+    4,
+    6,
+    7,
+    4,
+    7,
+    0
+   ]
+  },
+  "black_flame_2_mirror": {
+   "plyFile": "parts/black_flame_2_mirror.ply",
+   "materialId": "flame",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 8,
+   "weldedVertices": 8,
+   "triangles": 6,
+   "outputTriangles": 6,
+   "boundaryEdges": 8,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.17056034519456395,
+   "positions": [
+    [
+     -0.8624227643013,
+     1.5949081182479858,
+     -0.43719714879989624
+    ],
+    [
+     -0.8726487755775452,
+     1.1170566082000732,
+     -0.21031621098518372
+    ],
+    [
+     -0.7986447215080261,
+     1.350213885307312,
+     -0.07290806621313095
+    ],
+    [
+     -0.9542876482009888,
+     1.3362137079238892,
+     -0.4547213912010193
+    ],
+    [
+     -1.052095651626587,
+     1.2806892395019531,
+     -0.5829456448554993
+    ],
+    [
+     -1.0774623155593872,
+     2.183716058731079,
+     -1.1422938108444214
+    ],
+    [
+     -1.177211880683899,
+     1.8590768575668335,
+     -1.0093109607696533
+    ],
+    [
+     -0.9938567876815796,
+     1.676256775856018,
+     -0.7211088538169861
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    1,
+    3,
+    4,
+    0,
+    3,
+    1,
+    3,
+    5,
+    6,
+    3,
+    7,
+    5,
+    3,
+    0,
+    7
+   ]
+  },
+  "black_flame_3": {
+   "plyFile": "parts/black_flame_3.ply",
+   "materialId": "flame",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 8,
+   "weldedVertices": 8,
+   "triangles": 6,
+   "outputTriangles": 6,
+   "boundaryEdges": 8,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.20333023723738824,
+   "positions": [
+    [
+     0.3868178725242615,
+     2.112380266189575,
+     -0.7578935027122498
+    ],
+    [
+     0.3080174922943115,
+     1.5977272987365723,
+     -0.6920582056045532
+    ],
+    [
+     0.5519424676895142,
+     1.615479826927185,
+     -0.552437961101532
+    ],
+    [
+     0.7603034973144531,
+     2.1077098846435547,
+     -0.6088289618492126
+    ],
+    [
+     0.5937912464141846,
+     1.9969921112060547,
+     -0.6456858515739441
+    ],
+    [
+     0.9063025712966919,
+     2.870206117630005,
+     -0.7322321534156799
+    ],
+    [
+     0.827240526676178,
+     3.1695141792297363,
+     -0.7614274024963379
+    ],
+    [
+     0.6180588006973267,
+     2.459596633911133,
+     -0.7357138991355896
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    2,
+    3,
+    4,
+    0,
+    2,
+    4,
+    4,
+    5,
+    6,
+    4,
+    6,
+    7,
+    4,
+    7,
+    0
+   ]
+  },
+  "black_flame_3_mirror": {
+   "plyFile": "parts/black_flame_3_mirror.ply",
+   "materialId": "flame",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 8,
+   "weldedVertices": 8,
+   "triangles": 6,
+   "outputTriangles": 6,
+   "boundaryEdges": 8,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.18717294120448374,
+   "positions": [
+    [
+     -0.3729783296585083,
+     2.1027884483337402,
+     -0.8273477554321289
+    ],
+    [
+     -0.5502315759658813,
+     1.6162139177322388,
+     -0.5500612854957581
+    ],
+    [
+     -0.3080174922943115,
+     1.5977272987365723,
+     -0.6920582056045532
+    ],
+    [
+     -0.5561497211456299,
+     2.004032850265503,
+     -0.6454259157180786
+    ],
+    [
+     -0.6764129996299744,
+     2.129164934158325,
+     -0.575337290763855
+    ],
+    [
+     -0.47491365671157837,
+     3.1813316345214844,
+     -1.0678108930587769
+    ],
+    [
+     -0.5965455174446106,
+     2.9109785556793213,
+     -0.828109860420227
+    ],
+    [
+     -0.507577121257782,
+     2.4647374153137207,
+     -0.823593258857727
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    1,
+    3,
+    4,
+    0,
+    3,
+    1,
+    3,
+    5,
+    6,
+    3,
+    7,
+    5,
+    3,
+    0,
+    7
+   ]
+  },
+  "black_flame_4": {
+   "plyFile": "parts/black_flame_4.ply",
+   "materialId": "flame",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 6,
+   "weldedVertices": 6,
+   "triangles": 4,
+   "outputTriangles": 4,
+   "boundaryEdges": 6,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.23780965778451457,
+   "positions": [
+    [
+     0.32938864827156067,
+     2.9100775718688965,
+     -0.14152725040912628
+    ],
+    [
+     0.22144748270511627,
+     2.5548508167266846,
+     0.04067470505833626
+    ],
+    [
+     0.3769511282444,
+     2.4334750175476074,
+     -0.1584109663963318
+    ],
+    [
+     0.48964765667915344,
+     2.753814458847046,
+     -0.47349321842193604
+    ],
+    [
+     0.3934963047504425,
+     2.7027275562286377,
+     -0.2620730698108673
+    ],
+    [
+     0.6450552344322205,
+     3.258589744567871,
+     -0.7451191544532776
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    2,
+    3,
+    4,
+    0,
+    2,
+    4,
+    4,
+    5,
+    0
+   ]
+  },
+  "black_flame_4_mirror": {
+   "plyFile": "parts/black_flame_4_mirror.ply",
+   "materialId": "flame",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 6,
+   "weldedVertices": 6,
+   "triangles": 4,
+   "outputTriangles": 4,
+   "boundaryEdges": 6,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.21803233755484377,
+   "positions": [
+    [
+     -0.2513495683670044,
+     2.922738552093506,
+     -0.14774039387702942
+    ],
+    [
+     -0.37950989603996277,
+     2.434077262878418,
+     -0.15650779008865356
+    ],
+    [
+     -0.22144748270511627,
+     2.5548508167266846,
+     0.04067470505833626
+    ],
+    [
+     -0.3945346474647522,
+     2.718522071838379,
+     -0.2353227734565735
+    ],
+    [
+     -0.5349358320236206,
+     2.7996182441711426,
+     -0.38109320402145386
+    ],
+    [
+     -0.5653880834579468,
+     3.4297196865081787,
+     -0.4871651232242584
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    1,
+    3,
+    4,
+    0,
+    3,
+    1,
+    3,
+    0,
+    5
+   ]
+  },
+  "black_flame_5": {
+   "plyFile": "parts/black_flame_5.ply",
+   "materialId": "flame",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 6,
+   "weldedVertices": 6,
+   "triangles": 4,
+   "outputTriangles": 4,
+   "boundaryEdges": 6,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.25828152973352475,
+   "positions": [
+    [
+     -0.026294229552149773,
+     1.734673261642456,
+     0.7163000106811523
+    ],
+    [
+     0.06914674490690231,
+     1.249546766281128,
+     0.7787880301475525
+    ],
+    [
+     0.33573317527770996,
+     1.3336069583892822,
+     0.7521185874938965
+    ],
+    [
+     0.32885658740997314,
+     1.850415587425232,
+     0.5604552030563354
+    ],
+    [
+     0.20882819592952728,
+     1.6409080028533936,
+     0.6649690270423889
+    ],
+    [
+     0.20799508690834045,
+     2.554424524307251,
+     0.48118671774864197
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    2,
+    3,
+    4,
+    0,
+    2,
+    4,
+    4,
+    5,
+    0
+   ]
+  },
+  "black_flame_5_mirror": {
+   "plyFile": "parts/black_flame_5_mirror.ply",
+   "materialId": "flame",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 6,
+   "weldedVertices": 6,
+   "triangles": 4,
+   "outputTriangles": 4,
+   "boundaryEdges": 6,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.24701101613269263,
+   "positions": [
+    [
+     0.08082403987646103,
+     1.6953452825546265,
+     0.6211973428726196
+    ],
+    [
+     -0.3355201482772827,
+     1.3349714279174805,
+     0.7570415735244751
+    ],
+    [
+     -0.06914674490690231,
+     1.249546766281128,
+     0.7787880301475525
+    ],
+    [
+     -0.17815518379211426,
+     1.6424715518951416,
+     0.6940752267837524
+    ],
+    [
+     -0.25595489144325256,
+     1.8765147924423218,
+     0.7076917290687561
+    ],
+    [
+     0.1588563472032547,
+     2.522423267364502,
+     0.6524807810783386
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    1,
+    3,
+    4,
+    0,
+    3,
+    1,
+    3,
+    0,
+    5
+   ]
+  },
+  "body": {
+   "plyFile": "parts/body.ply",
+   "materialId": "gold",
+   "shape": "loopsubdiv",
+   "levels": 2,
+   "rationale": "largest hero mass; L2 smooths the 48-tri cage silhouette",
+   "plyVertices": 43,
+   "weldedVertices": 26,
+   "triangles": 48,
+   "outputTriangles": 768,
+   "boundaryEdges": 0,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 5.693913496027629e-16,
+   "minDistinctDistance": 0.4580508240318698,
+   "positions": [
+    [
+     -4.084707981130692e-32,
+     0.7303811311721802,
+     0.17551103234291077
+    ],
+    [
+     -0.4285624325275421,
+     0.7490739822387695,
+     -0.28745704889297485
+    ],
+    [
+     -7.42232472366282e-17,
+     0.6835539937019348,
+     -0.449624627828598
+    ],
+    [
+     -0.6060788035392761,
+     0.9072531461715698,
+     0.10405011475086212
+    ],
+    [
+     -0.4285624325275421,
+     1.0654323101043701,
+     0.4955572783946991
+    ],
+    [
+     0.0,
+     1.13095223903656,
+     0.6577248573303223
+    ],
+    [
+     0.4285624325275421,
+     1.0654323101043701,
+     0.4955572783946991
+    ],
+    [
+     0.6060788035392761,
+     0.9072531461715698,
+     0.10405011475086212
+    ],
+    [
+     0.4285624325275421,
+     0.7490739822387695,
+     -0.28745704889297485
+    ],
+    [
+     -0.595666766166687,
+     1.141010046005249,
+     -0.6233843564987183
+    ],
+    [
+     -1.031642454619395e-16,
+     1.0499427318572998,
+     -0.8487840294837952
+    ],
+    [
+     -0.8424000144004822,
+     1.3608661890029907,
+     -0.0792214423418045
+    ],
+    [
+     -0.595666766166687,
+     1.5807222127914429,
+     0.46494150161743164
+    ],
+    [
+     0.0,
+     1.6717896461486816,
+     0.6903411746025085
+    ],
+    [
+     0.595666766166687,
+     1.5807222127914429,
+     0.46494150161743164
+    ],
+    [
+     0.8424000144004822,
+     1.3608661890029907,
+     -0.0792214423418045
+    ],
+    [
+     0.595666766166687,
+     1.141010046005249,
+     -0.6233843564987183
+    ],
+    [
+     -0.4285624325275421,
+     1.6563000679016113,
+     -0.6540001630783081
+    ],
+    [
+     -7.42232472366282e-17,
+     1.5907800197601318,
+     -0.8161677122116089
+    ],
+    [
+     -0.6060788035392761,
+     1.8144792318344116,
+     -0.2624930143356323
+    ],
+    [
+     -0.4285624325275421,
+     1.972658395767212,
+     0.12901414930820465
+    ],
+    [
+     0.0,
+     2.0381782054901123,
+     0.2911817133426666
+    ],
+    [
+     0.4285624325275421,
+     1.972658395767212,
+     0.12901414930820465
+    ],
+    [
+     0.6060788035392761,
+     1.8144792318344116,
+     -0.2624930143356323
+    ],
+    [
+     0.4285624325275421,
+     1.6563000679016113,
+     -0.6540001630783081
+    ],
+    [
+     -2.358496273087207e-16,
+     1.9913511276245117,
+     -0.3339539170265198
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    0,
+    3,
+    1,
+    0,
+    4,
+    3,
+    0,
+    5,
+    4,
+    0,
+    6,
+    5,
+    0,
+    7,
+    6,
+    0,
+    8,
+    7,
+    0,
+    2,
+    8,
+    2,
+    1,
+    9,
+    2,
+    9,
+    10,
+    1,
+    3,
+    11,
+    1,
+    11,
+    9,
+    3,
+    4,
+    12,
+    3,
+    12,
+    11,
+    4,
+    5,
+    13,
+    4,
+    13,
+    12,
+    5,
+    6,
+    14,
+    5,
+    14,
+    13,
+    6,
+    7,
+    15,
+    6,
+    15,
+    14,
+    7,
+    8,
+    16,
+    7,
+    16,
+    15,
+    8,
+    2,
+    10,
+    8,
+    10,
+    16,
+    10,
+    9,
+    17,
+    10,
+    17,
+    18,
+    9,
+    11,
+    19,
+    9,
+    19,
+    17,
+    11,
+    12,
+    20,
+    11,
+    20,
+    19,
+    12,
+    13,
+    21,
+    12,
+    21,
+    20,
+    13,
+    14,
+    22,
+    13,
+    22,
+    21,
+    14,
+    15,
+    23,
+    14,
+    23,
+    22,
+    15,
+    16,
+    24,
+    15,
+    24,
+    23,
+    16,
+    10,
+    18,
+    16,
+    18,
+    24,
+    18,
+    17,
+    25,
+    17,
+    19,
+    25,
+    19,
+    20,
+    25,
+    20,
+    21,
+    25,
+    21,
+    22,
+    25,
+    22,
+    23,
+    25,
+    23,
+    24,
+    25,
+    24,
+    18,
+    25
+   ]
+  },
+  "brow": {
+   "plyFile": "parts/brow.ply",
+   "materialId": "brow",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 4,
+   "weldedVertices": 4,
+   "triangles": 2,
+   "outputTriangles": 2,
+   "boundaryEdges": 4,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.04472133456321059,
+   "positions": [
+    [
+     0.11176129430532455,
+     2.743212938308716,
+     0.5299336314201355
+    ],
+    [
+     0.07673518359661102,
+     2.7101876735687256,
+     0.5540686845779419
+    ],
+    [
+     0.28927192091941833,
+     2.5839879512786865,
+     0.5137354731559753
+    ],
+    [
+     0.32077786326408386,
+     2.608591079711914,
+     0.4936840534210205
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    2,
+    3,
+    0
+   ]
+  },
+  "brow_mirror": {
+   "plyFile": "parts/brow_mirror.ply",
+   "materialId": "brow",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 4,
+   "weldedVertices": 4,
+   "triangles": 2,
+   "outputTriangles": 2,
+   "boundaryEdges": 4,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.04472133456321059,
+   "positions": [
+    [
+     -0.11176129430532455,
+     2.743212938308716,
+     0.5299336314201355
+    ],
+    [
+     -0.28927192091941833,
+     2.5839879512786865,
+     0.5137354731559753
+    ],
+    [
+     -0.07673518359661102,
+     2.7101876735687256,
+     0.5540686845779419
+    ],
+    [
+     -0.32077786326408386,
+     2.608591079711914,
+     0.4936840534210205
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    1,
+    0,
+    3
+   ]
+  },
+  "crest": {
+   "plyFile": "parts/crest.ply",
+   "materialId": "flame",
+   "shape": "loopsubdiv",
+   "levels": 1,
+   "rationale": "small crown; L1 softens facets without melting tips",
+   "plyVertices": 34,
+   "weldedVertices": 12,
+   "triangles": 20,
+   "outputTriangles": 80,
+   "boundaryEdges": 0,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.07999999821186066,
+   "positions": [
+    [
+     -0.03999999910593033,
+     2.8097171783447266,
+     -0.11464166641235352
+    ],
+    [
+     -0.03999999910593033,
+     2.5046231746673584,
+     -0.08280418813228607
+    ],
+    [
+     -0.03999999910593033,
+     2.6455349922180176,
+     0.350877583026886
+    ],
+    [
+     0.03999999910593033,
+     2.8097171783447266,
+     -0.11464166641235352
+    ],
+    [
+     0.03999999910593033,
+     2.6455349922180176,
+     0.350877583026886
+    ],
+    [
+     0.03999999910593033,
+     2.5046231746673584,
+     -0.08280418813228607
+    ],
+    [
+     -0.03999999910593033,
+     3.370054006576538,
+     0.0565851666033268
+    ],
+    [
+     -0.03999999910593033,
+     2.945322036743164,
+     0.060001812875270844
+    ],
+    [
+     0.03999999910593033,
+     2.945322036743164,
+     0.060001812875270844
+    ],
+    [
+     0.03999999910593033,
+     3.370054006576538,
+     0.0565851666033268
+    ],
+    [
+     -0.03999999910593033,
+     3.3864293098449707,
+     -0.18426302075386047
+    ],
+    [
+     0.03999999910593033,
+     3.3864293098449707,
+     -0.18426302075386047
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    2,
+    6,
+    7,
+    4,
+    8,
+    9,
+    0,
+    2,
+    7,
+    3,
+    8,
+    4,
+    7,
+    10,
+    0,
+    8,
+    3,
+    11,
+    1,
+    5,
+    4,
+    1,
+    4,
+    2,
+    2,
+    4,
+    9,
+    2,
+    9,
+    6,
+    6,
+    9,
+    8,
+    6,
+    8,
+    7,
+    7,
+    8,
+    11,
+    7,
+    11,
+    10,
+    10,
+    11,
+    3,
+    10,
+    3,
+    0,
+    0,
+    3,
+    5,
+    0,
+    5,
+    1
+   ]
+  },
+  "crest_side": {
+   "plyFile": "parts/crest_side.ply",
+   "materialId": "goldDeep",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 6,
+   "weldedVertices": 6,
+   "triangles": 4,
+   "outputTriangles": 4,
+   "boundaryEdges": 6,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.17440543917825332,
+   "positions": [
+    [
+     0.19804178178310394,
+     2.8330843448638916,
+     0.09597475081682205
+    ],
+    [
+     0.0677158534526825,
+     2.632251739501953,
+     0.18539179861545563
+    ],
+    [
+     0.2679491341114044,
+     2.545153856277466,
+     0.17656810581684113
+    ],
+    [
+     0.5546491146087646,
+     2.8685734272003174,
+     0.018328184261918068
+    ],
+    [
+     0.38663095235824585,
+     2.843313217163086,
+     0.05768648907542229
+    ],
+    [
+     0.6123077869415283,
+     3.2409286499023438,
+     -0.11334729194641113
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    2,
+    3,
+    4,
+    0,
+    2,
+    4,
+    4,
+    5,
+    0
+   ]
+  },
+  "crest_side_mirror": {
+   "plyFile": "parts/crest_side_mirror.ply",
+   "materialId": "goldDeep",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 6,
+   "weldedVertices": 6,
+   "triangles": 4,
+   "outputTriangles": 4,
+   "boundaryEdges": 6,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.17440543917825332,
+   "positions": [
+    [
+     -0.19804178178310394,
+     2.8330843448638916,
+     0.09597475081682205
+    ],
+    [
+     -0.2679491341114044,
+     2.545153856277466,
+     0.17656810581684113
+    ],
+    [
+     -0.0677158534526825,
+     2.632251739501953,
+     0.18539179861545563
+    ],
+    [
+     -0.38663095235824585,
+     2.843313217163086,
+     0.05768648907542229
+    ],
+    [
+     -0.5546491146087646,
+     2.8685734272003174,
+     0.018328184261918068
+    ],
+    [
+     -0.6123077869415283,
+     3.2409286499023438,
+     -0.11334729194641113
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    1,
+    3,
+    4,
+    0,
+    3,
+    1,
+    3,
+    0,
+    5
+   ]
+  },
+  "eye": {
+   "plyFile": "parts/eye.ply",
+   "materialId": "eyeWhite",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 5,
+   "weldedVertices": 5,
+   "triangles": 3,
+   "outputTriangles": 3,
+   "boundaryEdges": 5,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.08246198378299176,
+   "positions": [
+    [
+     0.09603073447942734,
+     2.6273679733276367,
+     0.5862115621566772
+    ],
+    [
+     0.06783995777368546,
+     2.516411781311035,
+     0.6330519914627075
+    ],
+    [
+     0.17120614647865295,
+     2.4762542247772217,
+     0.6065416932106018
+    ],
+    [
+     0.30276310443878174,
+     2.5090105533599854,
+     0.5455515384674072
+    ],
+    [
+     0.2839692533016205,
+     2.5872087478637695,
+     0.5273358225822449
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    0,
+    2,
+    3,
+    3,
+    4,
+    0
+   ]
+  },
+  "eye_mirror": {
+   "plyFile": "parts/eye_mirror.ply",
+   "materialId": "eyeWhite",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 5,
+   "weldedVertices": 5,
+   "triangles": 3,
+   "outputTriangles": 3,
+   "boundaryEdges": 5,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.08246198378299176,
+   "positions": [
+    [
+     -0.09603073447942734,
+     2.6273679733276367,
+     0.5862115621566772
+    ],
+    [
+     -0.17120614647865295,
+     2.4762542247772217,
+     0.6065416932106018
+    ],
+    [
+     -0.06783995777368546,
+     2.516411781311035,
+     0.6330519914627075
+    ],
+    [
+     -0.30276310443878174,
+     2.5090105533599854,
+     0.5455515384674072
+    ],
+    [
+     -0.2839692533016205,
+     2.5872087478637695,
+     0.5273358225822449
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    0,
+    3,
+    1,
+    3,
+    0,
+    4
+   ]
+  },
+  "foot": {
+   "plyFile": "parts/foot.ply",
+   "materialId": "leg",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 36,
+   "weldedVertices": 16,
+   "triangles": 12,
+   "outputTriangles": 12,
+   "boundaryEdges": 12,
+   "nonManifoldEdges": 0,
+   "components": 4,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.016866227654677435,
+   "positions": [
+    [
+     0.28733211755752563,
+     0.05999999865889549,
+     0.029051490128040314
+    ],
+    [
+     0.34155696630477905,
+     0.0217759907245636,
+     0.0699610710144043
+    ],
+    [
+     0.14000000059604645,
+     0.00800000037997961,
+     0.25
+    ],
+    [
+     0.3311109244823456,
+     0.09822400659322739,
+     0.08098743855953217
+    ],
+    [
+     0.2750000059604645,
+     0.05999999865889549,
+     0.05999999865889549
+    ],
+    [
+     0.3425000011920929,
+     0.02164064720273018,
+     0.05312177166342735
+    ],
+    [
+     0.3199999928474426,
+     0.00800000037997961,
+     0.3499999940395355
+    ],
+    [
+     0.3425000011920929,
+     0.0983593538403511,
+     0.06687822937965393
+    ],
+    [
+     0.28733211755752563,
+     0.05999999865889549,
+     0.09094850718975067
+    ],
+    [
+     0.3311109244823456,
+     0.0217759907245636,
+     0.03901255875825882
+    ],
+    [
+     0.5,
+     0.00800000037997961,
+     0.25
+    ],
+    [
+     0.34155696630477905,
+     0.09822400659322739,
+     0.05003893002867699
+    ],
+    [
+     0.36000001430511475,
+     0.07000000029802322,
+     0.03999999910593033
+    ],
+    [
+     0.30000001192092896,
+     0.03815988078713417,
+     0.05364576354622841
+    ],
+    [
+     0.3199999928474426,
+     0.009999999776482582,
+     -0.10000000149011612
+    ],
+    [
+     0.30000001192092896,
+     0.10184011608362198,
+     0.026354234665632248
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    1,
+    3,
+    2,
+    3,
+    0,
+    2,
+    4,
+    5,
+    6,
+    5,
+    7,
+    6,
+    7,
+    4,
+    6,
+    8,
+    9,
+    10,
+    9,
+    11,
+    10,
+    11,
+    8,
+    10,
+    12,
+    13,
+    14,
+    13,
+    15,
+    14,
+    15,
+    12,
+    14
+   ]
+  },
+  "foot_mirror": {
+   "plyFile": "parts/foot_mirror.ply",
+   "materialId": "leg",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 36,
+   "weldedVertices": 16,
+   "triangles": 12,
+   "outputTriangles": 12,
+   "boundaryEdges": 12,
+   "nonManifoldEdges": 0,
+   "components": 4,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.016866227654677435,
+   "positions": [
+    [
+     -0.28733211755752563,
+     0.05999999865889549,
+     0.029051490128040314
+    ],
+    [
+     -0.14000000059604645,
+     0.00800000037997961,
+     0.25
+    ],
+    [
+     -0.34155696630477905,
+     0.0217759907245636,
+     0.0699610710144043
+    ],
+    [
+     -0.3311109244823456,
+     0.09822400659322739,
+     0.08098743855953217
+    ],
+    [
+     -0.2750000059604645,
+     0.05999999865889549,
+     0.05999999865889549
+    ],
+    [
+     -0.3199999928474426,
+     0.00800000037997961,
+     0.3499999940395355
+    ],
+    [
+     -0.3425000011920929,
+     0.02164064720273018,
+     0.05312177166342735
+    ],
+    [
+     -0.3425000011920929,
+     0.0983593538403511,
+     0.06687822937965393
+    ],
+    [
+     -0.28733211755752563,
+     0.05999999865889549,
+     0.09094850718975067
+    ],
+    [
+     -0.5,
+     0.00800000037997961,
+     0.25
+    ],
+    [
+     -0.3311109244823456,
+     0.0217759907245636,
+     0.03901255875825882
+    ],
+    [
+     -0.34155696630477905,
+     0.09822400659322739,
+     0.05003893002867699
+    ],
+    [
+     -0.36000001430511475,
+     0.07000000029802322,
+     0.03999999910593033
+    ],
+    [
+     -0.3199999928474426,
+     0.009999999776482582,
+     -0.10000000149011612
+    ],
+    [
+     -0.30000001192092896,
+     0.03815988078713417,
+     0.05364576354622841
+    ],
+    [
+     -0.30000001192092896,
+     0.10184011608362198,
+     0.026354234665632248
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    2,
+    1,
+    3,
+    3,
+    1,
+    0,
+    4,
+    5,
+    6,
+    6,
+    5,
+    7,
+    7,
+    5,
+    4,
+    8,
+    9,
+    10,
+    10,
+    9,
+    11,
+    11,
+    9,
+    8,
+    12,
+    13,
+    14,
+    14,
+    13,
+    15,
+    15,
+    13,
+    12
+   ]
+  },
+  "head": {
+   "plyFile": "parts/head.ply",
+   "materialId": "gold",
+   "shape": "loopsubdiv",
+   "levels": 2,
+   "rationale": "hero mass; L2 smooths the 48-tri cage silhouette",
+   "plyVertices": 43,
+   "weldedVertices": 26,
+   "triangles": 48,
+   "outputTriangles": 768,
+   "boundaryEdges": 0,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 9.797174158936853e-17,
+   "minDistinctDistance": 0.21647842269037815,
+   "positions": [
+    [
+     -2.9995195879107854e-33,
+     1.9368211030960083,
+     0.396095335483551
+    ],
+    [
+     -0.20000000298023224,
+     1.9886692762374878,
+     0.16895636916160583
+    ],
+    [
+     -3.463824109021724e-17,
+     1.9630695581436157,
+     0.09016826003789902
+    ],
+    [
+     -0.2828427255153656,
+     2.0504727363586426,
+     0.3591676652431488
+    ],
+    [
+     -0.20000000298023224,
+     2.112276077270508,
+     0.5493789911270142
+    ],
+    [
+     0.0,
+     2.137876033782959,
+     0.6281670928001404
+    ],
+    [
+     0.20000000298023224,
+     2.112276077270508,
+     0.5493789911270142
+    ],
+    [
+     0.2828427255153656,
+     2.0504727363586426,
+     0.3591676652431488
+    ],
+    [
+     0.20000000298023224,
+     1.9886692762374878,
+     0.16895636916160583
+    ],
+    [
+     -0.2828427255153656,
+     2.2374489307403564,
+     0.001016993192024529
+    ],
+    [
+     -4.8985870794684264e-17,
+     2.2012453079223633,
+     -0.11040620505809784
+    ],
+    [
+     -0.4000000059604645,
+     2.324852228164673,
+     0.2700164020061493
+    ],
+    [
+     -0.2828427255153656,
+     2.41225528717041,
+     0.5390158295631409
+    ],
+    [
+     0.0,
+     2.4484589099884033,
+     0.6504390239715576
+    ],
+    [
+     0.2828427255153656,
+     2.41225528717041,
+     0.5390158295631409
+    ],
+    [
+     0.4000000059604645,
+     2.324852228164673,
+     0.2700164020061493
+    ],
+    [
+     0.2828427255153656,
+     2.2374489307403564,
+     0.001016993192024529
+    ],
+    [
+     -0.20000000298023224,
+     2.537428140640259,
+     -0.009346174076199532
+    ],
+    [
+     -3.463824109021724e-17,
+     2.5118281841278076,
+     -0.0881342738866806
+    ],
+    [
+     -0.2828427255153656,
+     2.599231481552124,
+     0.1808651238679886
+    ],
+    [
+     -0.20000000298023224,
+     2.6610348224639893,
+     0.37107643485069275
+    ],
+    [
+     0.0,
+     2.6866347789764404,
+     0.44986453652381897
+    ],
+    [
+     0.20000000298023224,
+     2.6610348224639893,
+     0.37107643485069275
+    ],
+    [
+     0.2828427255153656,
+     2.599231481552124,
+     0.1808651238679886
+    ],
+    [
+     0.20000000298023224,
+     2.537428140640259,
+     -0.009346174076199532
+    ],
+    [
+     -1.731912054510862e-17,
+     2.712883234024048,
+     0.14393746852874756
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    0,
+    3,
+    1,
+    0,
+    4,
+    3,
+    0,
+    5,
+    4,
+    0,
+    6,
+    5,
+    0,
+    7,
+    6,
+    0,
+    8,
+    7,
+    0,
+    2,
+    8,
+    2,
+    1,
+    9,
+    2,
+    9,
+    10,
+    1,
+    3,
+    11,
+    1,
+    11,
+    9,
+    3,
+    4,
+    12,
+    3,
+    12,
+    11,
+    4,
+    5,
+    13,
+    4,
+    13,
+    12,
+    5,
+    6,
+    14,
+    5,
+    14,
+    13,
+    6,
+    7,
+    15,
+    6,
+    15,
+    14,
+    7,
+    8,
+    16,
+    7,
+    16,
+    15,
+    8,
+    2,
+    10,
+    8,
+    10,
+    16,
+    10,
+    9,
+    17,
+    10,
+    17,
+    18,
+    9,
+    11,
+    19,
+    9,
+    19,
+    17,
+    11,
+    12,
+    20,
+    11,
+    20,
+    19,
+    12,
+    13,
+    21,
+    12,
+    21,
+    20,
+    13,
+    14,
+    22,
+    13,
+    22,
+    21,
+    14,
+    15,
+    23,
+    14,
+    23,
+    22,
+    15,
+    16,
+    24,
+    15,
+    24,
+    23,
+    16,
+    10,
+    18,
+    16,
+    18,
+    24,
+    18,
+    17,
+    25,
+    17,
+    19,
+    25,
+    19,
+    20,
+    25,
+    20,
+    21,
+    25,
+    21,
+    22,
+    25,
+    22,
+    23,
+    25,
+    23,
+    24,
+    25,
+    24,
+    18,
+    25
+   ]
+  },
+  "iris": {
+   "plyFile": "parts/iris.ply",
+   "materialId": "iris",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 4,
+   "weldedVertices": 4,
+   "triangles": 2,
+   "outputTriangles": 2,
+   "boundaryEdges": 4,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.07211096773772621,
+   "positions": [
+    [
+     0.2525877058506012,
+     2.5363667011260986,
+     0.5812045931816101
+    ],
+    [
+     0.2150000035762787,
+     2.5976579189300537,
+     0.5756747722625732
+    ],
+    [
+     0.17741230130195618,
+     2.5448219776153564,
+     0.6072270274162292
+    ],
+    [
+     0.2150000035762787,
+     2.4835309982299805,
+     0.6127568483352661
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    2,
+    3,
+    0
+   ]
+  },
+  "iris_mirror": {
+   "plyFile": "parts/iris_mirror.ply",
+   "materialId": "iris",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 4,
+   "weldedVertices": 4,
+   "triangles": 2,
+   "outputTriangles": 2,
+   "boundaryEdges": 4,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.07211096773772621,
+   "positions": [
+    [
+     -0.2525877058506012,
+     2.5363667011260986,
+     0.5812045931816101
+    ],
+    [
+     -0.17741230130195618,
+     2.5448219776153564,
+     0.6072270274162292
+    ],
+    [
+     -0.2150000035762787,
+     2.5976579189300537,
+     0.5756747722625732
+    ],
+    [
+     -0.2150000035762787,
+     2.4835309982299805,
+     0.6127568483352661
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    1,
+    0,
+    3
+   ]
+  },
+  "leg": {
+   "plyFile": "parts/leg.ply",
+   "materialId": "leg",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 24,
+   "weldedVertices": 12,
+   "triangles": 16,
+   "outputTriangles": 16,
+   "boundaryEdges": 8,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.07778174871641651,
+   "positions": [
+    [
+     0.30000001192092896,
+     0.8204001188278198,
+     0.04298454895615578
+    ],
+    [
+     0.21531686186790466,
+     0.7948412299156189,
+     -0.03841269388794899
+    ],
+    [
+     0.34028318524360657,
+     0.3590746521949768,
+     0.11945351213216782
+    ],
+    [
+     0.28002235293388367,
+     0.3494398891925812,
+     0.060497574508190155
+    ],
+    [
+     0.30000001192092896,
+     0.783599853515625,
+     -0.12298455089330673
+    ],
+    [
+     0.3397168219089508,
+     0.3429253399372101,
+     0.0005464897840283811
+    ],
+    [
+     0.38468313217163086,
+     0.8091587424278259,
+     -0.04158730432391167
+    ],
+    [
+     0.3999776542186737,
+     0.3525601029396057,
+     0.05950242653489113
+    ],
+    [
+     0.320099800825119,
+     0.06499302387237549,
+     0.1149999126791954
+    ],
+    [
+     0.2651340663433075,
+     0.06883677840232849,
+     0.060100048780441284
+    ],
+    [
+     0.31990018486976624,
+     0.06500697880983353,
+     0.005000091157853603
+    ],
+    [
+     0.37486591935157776,
+     0.061163220554590225,
+     0.05989995226264
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    1,
+    3,
+    2,
+    1,
+    4,
+    3,
+    4,
+    5,
+    3,
+    4,
+    6,
+    5,
+    6,
+    7,
+    5,
+    6,
+    0,
+    7,
+    0,
+    2,
+    7,
+    2,
+    3,
+    8,
+    3,
+    9,
+    8,
+    3,
+    5,
+    9,
+    5,
+    10,
+    9,
+    5,
+    7,
+    10,
+    7,
+    11,
+    10,
+    7,
+    2,
+    11,
+    2,
+    8,
+    11
+   ]
+  },
+  "leg_mirror": {
+   "plyFile": "parts/leg_mirror.ply",
+   "materialId": "leg",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 24,
+   "weldedVertices": 12,
+   "triangles": 16,
+   "outputTriangles": 16,
+   "boundaryEdges": 8,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.07778174871641651,
+   "positions": [
+    [
+     -0.30000001192092896,
+     0.8204001188278198,
+     0.04298454895615578
+    ],
+    [
+     -0.34028318524360657,
+     0.3590746521949768,
+     0.11945351213216782
+    ],
+    [
+     -0.21531686186790466,
+     0.7948412299156189,
+     -0.03841269388794899
+    ],
+    [
+     -0.28002235293388367,
+     0.3494398891925812,
+     0.060497574508190155
+    ],
+    [
+     -0.30000001192092896,
+     0.783599853515625,
+     -0.12298455089330673
+    ],
+    [
+     -0.3397168219089508,
+     0.3429253399372101,
+     0.0005464897840283811
+    ],
+    [
+     -0.38468313217163086,
+     0.8091587424278259,
+     -0.04158730432391167
+    ],
+    [
+     -0.3999776542186737,
+     0.3525601029396057,
+     0.05950242653489113
+    ],
+    [
+     -0.320099800825119,
+     0.06499302387237549,
+     0.1149999126791954
+    ],
+    [
+     -0.2651340663433075,
+     0.06883677840232849,
+     0.060100048780441284
+    ],
+    [
+     -0.31990018486976624,
+     0.06500697880983353,
+     0.005000091157853603
+    ],
+    [
+     -0.37486591935157776,
+     0.061163220554590225,
+     0.05989995226264
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    2,
+    1,
+    3,
+    2,
+    3,
+    4,
+    4,
+    3,
+    5,
+    4,
+    5,
+    6,
+    6,
+    5,
+    7,
+    6,
+    7,
+    0,
+    0,
+    7,
+    1,
+    1,
+    8,
+    3,
+    3,
+    8,
+    9,
+    3,
+    9,
+    5,
+    5,
+    9,
+    10,
+    5,
+    10,
+    7,
+    7,
+    10,
+    11,
+    7,
+    11,
+    1,
+    1,
+    11,
+    8
+   ]
+  },
+  "shine": {
+   "plyFile": "parts/shine.ply",
+   "materialId": "shine",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 3,
+   "weldedVertices": 3,
+   "triangles": 1,
+   "outputTriangles": 1,
+   "boundaryEdges": 3,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.02078462007516935,
+   "positions": [
+    [
+     0.2029999941587448,
+     2.578873634338379,
+     0.5922927260398865
+    ],
+    [
+     0.1932344287633896,
+     2.555720090866089,
+     0.6035531163215637
+    ],
+    [
+     0.21276557445526123,
+     2.553523302078247,
+     0.5967922806739807
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2
+   ]
+  },
+  "shine_mirror": {
+   "plyFile": "parts/shine_mirror.ply",
+   "materialId": "shine",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 3,
+   "weldedVertices": 3,
+   "triangles": 1,
+   "outputTriangles": 1,
+   "boundaryEdges": 3,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.02078462007516935,
+   "positions": [
+    [
+     -0.2029999941587448,
+     2.578873634338379,
+     0.5922927260398865
+    ],
+    [
+     -0.21276557445526123,
+     2.553523302078247,
+     0.5967922806739807
+    ],
+    [
+     -0.1932344287633896,
+     2.555720090866089,
+     0.6035531163215637
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2
+   ]
+  },
+  "tail": {
+   "plyFile": "parts/tail.ply",
+   "materialId": "goldDeep",
+   "shape": "loopsubdiv",
+   "levels": 2,
+   "rationale": "sickle-fan silhouette; L2",
+   "plyVertices": 48,
+   "weldedVertices": 16,
+   "triangles": 28,
+   "outputTriangles": 448,
+   "boundaryEdges": 0,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.059999805237600054,
+   "positions": [
+    [
+     0.0,
+     1.3951791524887085,
+     -0.6376218199729919
+    ],
+    [
+     0.39100000262260437,
+     2.4274239540100098,
+     -1.503778100013733
+    ],
+    [
+     0.22949999570846558,
+     2.266554594039917,
+     -1.3687927722930908
+    ],
+    [
+     0.0,
+     1.3566118478775024,
+     -0.6835845112800598
+    ],
+    [
+     0.22949999570846558,
+     2.22798752784729,
+     -1.4147553443908691
+    ],
+    [
+     0.39100000262260437,
+     2.388856887817383,
+     -1.5497407913208008
+    ],
+    [
+     0.15299999713897705,
+     2.9636552333831787,
+     -1.953729510307312
+    ],
+    [
+     0.15299999713897705,
+     2.9250879287719727,
+     -1.9996920824050903
+    ],
+    [
+     0.0,
+     2.5614817142486572,
+     -1.6162660121917725
+    ],
+    [
+     0.0,
+     2.5229146480560303,
+     -1.6622285842895508
+    ],
+    [
+     -0.17000000178813934,
+     2.8564088344573975,
+     -1.8637391328811646
+    ],
+    [
+     -0.17000000178813934,
+     2.8178417682647705,
+     -1.9097018241882324
+    ],
+    [
+     -0.23800000548362732,
+     2.3201777935028076,
+     -1.413787841796875
+    ],
+    [
+     -0.23800000548362732,
+     2.2816104888916016,
+     -1.4597505331039429
+    ],
+    [
+     -0.39100000262260437,
+     2.4810471534729004,
+     -1.5487732887268066
+    ],
+    [
+     -0.39100000262260437,
+     2.4424798488616943,
+     -1.5947359800338745
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    0,
+    2,
+    6,
+    3,
+    7,
+    4,
+    0,
+    6,
+    8,
+    3,
+    9,
+    7,
+    0,
+    8,
+    10,
+    3,
+    11,
+    9,
+    0,
+    10,
+    12,
+    3,
+    13,
+    11,
+    0,
+    12,
+    14,
+    3,
+    15,
+    13,
+    0,
+    3,
+    5,
+    0,
+    5,
+    1,
+    1,
+    5,
+    4,
+    1,
+    4,
+    2,
+    2,
+    4,
+    7,
+    2,
+    7,
+    6,
+    6,
+    7,
+    9,
+    6,
+    9,
+    8,
+    8,
+    9,
+    11,
+    8,
+    11,
+    10,
+    10,
+    11,
+    13,
+    10,
+    13,
+    12,
+    12,
+    13,
+    15,
+    12,
+    15,
+    14,
+    14,
+    15,
+    3,
+    14,
+    3,
+    0
+   ]
+  },
+  "tail_side": {
+   "plyFile": "parts/tail_side.ply",
+   "materialId": "goldDeep",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 6,
+   "weldedVertices": 6,
+   "triangles": 4,
+   "outputTriangles": 4,
+   "boundaryEdges": 6,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.2128967249901315,
+   "positions": [
+    [
+     0.17864634096622467,
+     1.633236050605774,
+     -0.9422215223312378
+    ],
+    [
+     0.19598257541656494,
+     1.4465771913528442,
+     -0.7146738767623901
+    ],
+    [
+     0.4126855432987213,
+     1.611741542816162,
+     -0.6450823545455933
+    ],
+    [
+     0.44735801219940186,
+     1.9859766960144043,
+     -1.020228385925293
+    ],
+    [
+     0.32600435614585876,
+     1.8171554803848267,
+     -0.9744277000427246
+    ],
+    [
+     0.265327513217926,
+     2.1557023525238037,
+     -1.421269178390503
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    2,
+    3,
+    4,
+    0,
+    2,
+    4,
+    4,
+    5,
+    0
+   ]
+  },
+  "tail_side_mirror": {
+   "plyFile": "parts/tail_side_mirror.ply",
+   "materialId": "goldDeep",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 6,
+   "weldedVertices": 6,
+   "triangles": 4,
+   "outputTriangles": 4,
+   "boundaryEdges": 6,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.2128967249901315,
+   "positions": [
+    [
+     -0.17864634096622467,
+     1.633236050605774,
+     -0.9422215223312378
+    ],
+    [
+     -0.4126855432987213,
+     1.611741542816162,
+     -0.6450823545455933
+    ],
+    [
+     -0.19598257541656494,
+     1.4465771913528442,
+     -0.7146738767623901
+    ],
+    [
+     -0.32600435614585876,
+     1.8171554803848267,
+     -0.9744277000427246
+    ],
+    [
+     -0.44735801219940186,
+     1.9859766960144043,
+     -1.020228385925293
+    ],
+    [
+     -0.265327513217926,
+     2.1557023525238037,
+     -1.421269178390503
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    1,
+    3,
+    4,
+    0,
+    3,
+    1,
+    3,
+    0,
+    5
+   ]
+  },
+  "wattle": {
+   "plyFile": "parts/wattle.ply",
+   "materialId": "crest",
+   "shape": "plymesh",
+   "levels": 0,
+   "rationale": "open/plate geometry: Loop adds no silhouette value and destroys UVs; keep plymesh (UVs + smooth PLY normals)",
+   "plyVertices": 20,
+   "weldedVertices": 9,
+   "triangles": 12,
+   "outputTriangles": 12,
+   "boundaryEdges": 4,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 1.8369702788777518e-17,
+   "minDistinctDistance": 0.04949745831553111,
+   "positions": [
+    [
+     0.0,
+     2.21890926361084,
+     0.6350196003913879
+    ],
+    [
+     -0.03500000014901161,
+     2.2021443843841553,
+     0.6042959690093994
+    ],
+    [
+     0.0,
+     2.159714937210083,
+     0.7124413251876831
+    ],
+    [
+     -0.07500000298023224,
+     2.130695104598999,
+     0.6432831883430481
+    ],
+    [
+     -4.286263818611965e-18,
+     2.18537974357605,
+     0.5735722780227661
+    ],
+    [
+     -9.184851394388759e-18,
+     2.101675271987915,
+     0.5741249918937683
+    ],
+    [
+     0.03500000014901161,
+     2.2021443843841553,
+     0.6042959690093994
+    ],
+    [
+     0.07500000298023224,
+     2.130695104598999,
+     0.6432831883430481
+    ],
+    [
+     0.0,
+     1.9800711870193481,
+     0.6974811553955078
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    1,
+    3,
+    2,
+    1,
+    4,
+    3,
+    4,
+    5,
+    3,
+    4,
+    6,
+    5,
+    6,
+    7,
+    5,
+    6,
+    0,
+    7,
+    0,
+    2,
+    7,
+    2,
+    3,
+    8,
+    3,
+    5,
+    8,
+    5,
+    7,
+    8,
+    7,
+    2,
+    8
+   ]
+  },
+  "wing": {
+   "plyFile": "parts/wing.ply",
+   "materialId": "goldDeep",
+   "shape": "loopsubdiv",
+   "levels": 2,
+   "rationale": "spread-wing silhouette is a hero read; L2",
+   "plyVertices": 52,
+   "weldedVertices": 18,
+   "triangles": 32,
+   "outputTriangles": 512,
+   "boundaryEdges": 0,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.07499995280383144,
+   "positions": [
+    [
+     0.5691362023353577,
+     1.3408316373825073,
+     0.23244167864322662
+    ],
+    [
+     0.8790319561958313,
+     1.2411037683486938,
+     0.395275741815567
+    ],
+    [
+     1.4350734949111938,
+     1.579403281211853,
+     -0.38353562355041504
+    ],
+    [
+     0.5645495057106018,
+     1.2734220027923584,
+     0.19988560676574707
+    ],
+    [
+     1.4304869174957275,
+     1.5119935274124146,
+     -0.4160917103290558
+    ],
+    [
+     0.8744453191757202,
+     1.1736940145492554,
+     0.36271968483924866
+    ],
+    [
+     1.2433555126190186,
+     2.00349760055542,
+     -1.2346432209014893
+    ],
+    [
+     1.2387688159942627,
+     1.936087965965271,
+     -1.2671992778778076
+    ],
+    [
+     0.9601218104362488,
+     1.8596361875534058,
+     -0.8968643546104431
+    ],
+    [
+     0.9555351734161377,
+     1.7922265529632568,
+     -0.9294204115867615
+    ],
+    [
+     0.8459989428520203,
+     2.0215539932250977,
+     -1.2160485982894897
+    ],
+    [
+     0.8414123058319092,
+     1.9541443586349487,
+     -1.248604655265808
+    ],
+    [
+     0.6667801141738892,
+     1.8464157581329346,
+     -0.8281630277633667
+    ],
+    [
+     0.6621934771537781,
+     1.7790061235427856,
+     -0.8607190847396851
+    ],
+    [
+     0.48453471064567566,
+     1.9797402620315552,
+     -1.078545093536377
+    ],
+    [
+     0.4799480438232422,
+     1.9123305082321167,
+     -1.1111012697219849
+    ],
+    [
+     0.49002766609191895,
+     1.757239580154419,
+     -0.6186155080795288
+    ],
+    [
+     0.4854409992694855,
+     1.68982994556427,
+     -0.6511715650558472
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    0,
+    2,
+    6,
+    3,
+    7,
+    4,
+    0,
+    6,
+    8,
+    3,
+    9,
+    7,
+    0,
+    8,
+    10,
+    3,
+    11,
+    9,
+    0,
+    10,
+    12,
+    3,
+    13,
+    11,
+    0,
+    12,
+    14,
+    3,
+    15,
+    13,
+    14,
+    16,
+    0,
+    15,
+    3,
+    17,
+    1,
+    5,
+    4,
+    1,
+    4,
+    2,
+    2,
+    4,
+    7,
+    2,
+    7,
+    6,
+    6,
+    7,
+    9,
+    6,
+    9,
+    8,
+    8,
+    9,
+    11,
+    8,
+    11,
+    10,
+    10,
+    11,
+    13,
+    10,
+    13,
+    12,
+    12,
+    13,
+    15,
+    12,
+    15,
+    14,
+    14,
+    15,
+    17,
+    14,
+    17,
+    16,
+    16,
+    17,
+    3,
+    16,
+    3,
+    0,
+    0,
+    3,
+    5,
+    0,
+    5,
+    1
+   ]
+  },
+  "wing_mirror": {
+   "plyFile": "parts/wing_mirror.ply",
+   "materialId": "goldDeep",
+   "shape": "loopsubdiv",
+   "levels": 2,
+   "rationale": "spread-wing silhouette is a hero read; L2",
+   "plyVertices": 52,
+   "weldedVertices": 18,
+   "triangles": 32,
+   "outputTriangles": 512,
+   "boundaryEdges": 0,
+   "nonManifoldEdges": 0,
+   "components": 1,
+   "degenerateFaces": 0,
+   "maxMergeDistance": 0.0,
+   "minDistinctDistance": 0.07499995280383144,
+   "positions": [
+    [
+     -0.5691362023353577,
+     1.3408316373825073,
+     0.23244167864322662
+    ],
+    [
+     -1.4350734949111938,
+     1.579403281211853,
+     -0.38353562355041504
+    ],
+    [
+     -0.8790319561958313,
+     1.2411037683486938,
+     0.395275741815567
+    ],
+    [
+     -0.5645495057106018,
+     1.2734220027923584,
+     0.19988560676574707
+    ],
+    [
+     -0.8744453191757202,
+     1.1736940145492554,
+     0.36271968483924866
+    ],
+    [
+     -1.4304869174957275,
+     1.5119935274124146,
+     -0.4160917103290558
+    ],
+    [
+     -1.2433555126190186,
+     2.00349760055542,
+     -1.2346432209014893
+    ],
+    [
+     -1.2387688159942627,
+     1.936087965965271,
+     -1.2671992778778076
+    ],
+    [
+     -0.9601218104362488,
+     1.8596361875534058,
+     -0.8968643546104431
+    ],
+    [
+     -0.9555351734161377,
+     1.7922265529632568,
+     -0.9294204115867615
+    ],
+    [
+     -0.8459989428520203,
+     2.0215539932250977,
+     -1.2160485982894897
+    ],
+    [
+     -0.8414123058319092,
+     1.9541443586349487,
+     -1.248604655265808
+    ],
+    [
+     -0.6667801141738892,
+     1.8464157581329346,
+     -0.8281630277633667
+    ],
+    [
+     -0.6621934771537781,
+     1.7790061235427856,
+     -0.8607190847396851
+    ],
+    [
+     -0.48453471064567566,
+     1.9797402620315552,
+     -1.078545093536377
+    ],
+    [
+     -0.4799480438232422,
+     1.9123305082321167,
+     -1.1111012697219849
+    ],
+    [
+     -0.49002766609191895,
+     1.757239580154419,
+     -0.6186155080795288
+    ],
+    [
+     -0.4854409992694855,
+     1.68982994556427,
+     -0.6511715650558472
+    ]
+   ],
+   "indices": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    0,
+    6,
+    1,
+    3,
+    5,
+    7,
+    0,
+    8,
+    6,
+    3,
+    7,
+    9,
+    0,
+    10,
+    8,
+    3,
+    9,
+    11,
+    0,
+    12,
+    10,
+    3,
+    11,
+    13,
+    0,
+    14,
+    12,
+    3,
+    13,
+    15,
+    14,
+    0,
+    16,
+    15,
+    17,
+    3,
+    2,
+    5,
+    4,
+    2,
+    1,
+    5,
+    1,
+    7,
+    5,
+    1,
+    6,
+    7,
+    6,
+    9,
+    7,
+    6,
+    8,
+    9,
+    8,
+    11,
+    9,
+    8,
+    10,
+    11,
+    10,
+    13,
+    11,
+    10,
+    12,
+    13,
+    12,
+    15,
+    13,
+    12,
+    14,
+    15,
+    14,
+    17,
+    15,
+    14,
+    16,
+    17,
+    16,
+    3,
+    17,
+    16,
+    0,
+    3,
+    0,
+    4,
+    3,
+    0,
+    2,
+    4
+   ]
+  }
+ }
+}

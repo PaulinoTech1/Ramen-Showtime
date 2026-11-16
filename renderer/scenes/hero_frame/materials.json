@@ -1,0 +1,945 @@
+{
+ "source": "sidecar colors/roughness + detail-pass decisions; all bindings render-verified (see README.md)",
+ "textures": {
+  "scaleBumpLeg": {
+   "type": "float",
+   "kind": "imagemap",
+   "params": {
+    "filename": "scale_bump.png",
+    "wrap": "repeat",
+    "encoding": "linear",
+    "uscale": 1,
+    "vscale": 1,
+    "scale": 0.03
+   },
+   "use": "bump for legs (tube UVs) and armor_chest plate"
+  },
+  "scaleBumpFoot": {
+   "type": "float",
+   "kind": "imagemap",
+   "params": {
+    "filename": "scale_bump.png",
+    "wrap": "repeat",
+    "encoding": "linear",
+    "uscale": 0.5,
+    "vscale": 0.5,
+    "scale": 0.03
+   },
+   "use": "bump for feet (half tile per talon cone: fewer, larger scales)"
+  },
+  "featherBump": {
+   "type": "float",
+   "kind": "imagemap",
+   "params": {
+    "filename": "feather_bump.png",
+    "wrap": "repeat",
+    "encoding": "linear",
+    "uscale": 1,
+    "vscale": 1,
+    "scale": 0.03
+   },
+   "use": "bump for feather plates (crest_side, tail_side)"
+  },
+  "featherAmt": {
+   "type": "float",
+   "kind": "imagemap",
+   "params": {
+    "filename": "feather_mix.png",
+    "wrap": "repeat",
+    "encoding": "linear",
+    "uscale": 1,
+    "vscale": 1,
+    "scale": 1.0
+   },
+   "use": "mix amount for goldDeepMix albedo variation"
+  },
+  "goldDeepMix": {
+   "type": "spectrum",
+   "kind": "mix",
+   "params": {
+    "tex1": [
+     0.18,
+     0.12,
+     0.04
+    ],
+    "tex2": [
+     0.3,
+     0.2,
+     0.07
+    ],
+    "amount": "featherAmt"
+   },
+   "use": "subtle albedo variation on feather plates; mean = sidecar goldDeep"
+  },
+  "skinBump": {
+   "type": "float",
+   "kind": "imagemap",
+   "params": {
+    "filename": "skin_bump.png",
+    "wrap": "repeat",
+    "encoding": "linear",
+    "uscale": 1,
+    "vscale": 1,
+    "scale": 0.03
+   },
+   "use": "bump for wattle"
+  },
+  "fbmRaw": {
+   "type": "float",
+   "kind": "fbm",
+   "params": {
+    "octaves": 4,
+    "roughness": 0.5
+   },
+   "ctmScale": 6,
+   "use": "3D grain for loopsubdiv parts (which have no UVs)"
+  },
+  "fbmBump": {
+   "type": "float",
+   "kind": "scale",
+   "params": {
+    "tex": "fbmRaw",
+    "scale": 0.06
+   },
+   "use": "bump amplitude wrapper for fbmRaw"
+  }
+ },
+ "materialDecisions": {
+  "gold": {
+   "pbrt": "coateddiffuse",
+   "displacement": "fbmBump",
+   "note": "hero gold; 3D grain (loopsubdiv, no UVs)"
+  },
+  "goldLight": {
+   "pbrt": "coateddiffuse",
+   "displacement": "fbmBump",
+   "note": "breast plumage; 3D grain"
+  },
+  "goldDeep": {
+   "pbrt": "coateddiffuse",
+   "displacement": "fbmBump",
+   "note": "default for goldDeep (wings/tail); plates override below"
+  },
+  "beak": {
+   "pbrt": "coateddiffuse",
+   "displacement": null,
+   "note": "smooth keratin, no bump"
+  },
+  "crest": {
+   "pbrt": "coateddiffuse",
+   "displacement": "skinBump",
+   "note": "wattle flesh; subsurface tested and rejected (see docs)"
+  },
+  "eyeWhite": {
+   "pbrt": "coateddiffuse",
+   "displacement": null,
+   "note": "glossy eye sheen via coat"
+  },
+  "iris": {
+   "pbrt": "coateddiffuse",
+   "displacement": null,
+   "note": "glossy iris"
+  },
+  "shine": {
+   "pbrt": "diffuse",
+   "displacement": null,
+   "note": "painted catchlight decal"
+  },
+  "brow": {
+   "pbrt": "diffuse",
+   "displacement": null,
+   "note": "flat near-black decal"
+  },
+  "leg": {
+   "pbrt": "coateddiffuse",
+   "displacement": "scaleBumpLeg",
+   "note": "legs use scaleBumpLeg; feet override to scaleBumpFoot"
+  },
+  "flame": {
+   "pbrt": "diffuse",
+   "displacement": null,
+   "note": "near-black; flame plates add image area lights (see below)"
+  }
+ },
+ "rejectedMaterials": {
+  "conductor": "max sidecar metalness is 0.2 (feathers, not metal); a conductor would read as polished metal. Not used.",
+  "dielectric": "no transmissive parts; eye gloss is served by the coateddiffuse coat. Not used.",
+  "subsurface": "tested on the wattle (tests/tex_wattle_sss.pbrt, 64 spp): renders near-black with BSSRDF speckle for this dark thin open shell. Coateddiffuse reads correctly. Not used."
+ },
+ "parts": {
+  "armor_chest": {
+   "materialId": "goldDeep",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    0.23999999463558197,
+    0.1599999964237213,
+    0.054999999701976776
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.6000000238418579,
+   "sidecarMetalness": 0.20000000298023224,
+   "displacementTexture": "scaleBumpLeg",
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "default for goldDeep (wings/tail); plates override below"
+  },
+  "armor_shoulder": {
+   "materialId": "flame",
+   "pbrtMaterial": "diffuse",
+   "reflectance": [
+    0.0020000000949949026,
+    0.0020000000949949026,
+    0.003000000026077032
+   ],
+   "reflectanceTexture": null,
+   "roughness": 1,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "near-black; flame plates add image area lights (see below)"
+  },
+  "armor_shoulder_mirror": {
+   "materialId": "flame",
+   "pbrtMaterial": "diffuse",
+   "reflectance": [
+    0.0020000000949949026,
+    0.0020000000949949026,
+    0.003000000026077032
+   ],
+   "reflectanceTexture": null,
+   "roughness": 1,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "near-black; flame plates add image area lights (see below)"
+  },
+  "battle_scar": {
+   "materialId": "flame",
+   "pbrtMaterial": "diffuse",
+   "reflectance": [
+    0.0020000000949949026,
+    0.0020000000949949026,
+    0.003000000026077032
+   ],
+   "reflectanceTexture": null,
+   "roughness": 1,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "near-black; flame plates add image area lights (see below)"
+  },
+  "beak_lower": {
+   "materialId": "beak",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    1,
+    0.6399999856948853,
+    0.07500000298023224
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.5,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": null,
+   "shape": "loopsubdiv",
+   "levels": 1,
+   "note": "smooth keratin, no bump"
+  },
+  "beak_upper": {
+   "materialId": "beak",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    1,
+    0.6399999856948853,
+    0.07500000298023224
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.5,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": null,
+   "shape": "loopsubdiv",
+   "levels": 1,
+   "note": "smooth keratin, no bump"
+  },
+  "belly": {
+   "materialId": "goldLight",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    1,
+    0.9300000071525574,
+    0.36000001430511475
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.550000011920929,
+   "sidecarMetalness": 0.15000000596046448,
+   "displacementTexture": "fbmBump",
+   "areaLight": null,
+   "shape": "loopsubdiv",
+   "levels": 2,
+   "note": "breast plumage; 3D grain"
+  },
+  "black_flame_0": {
+   "materialId": "flame",
+   "pbrtMaterial": "diffuse",
+   "reflectance": [
+    0.0020000000949949026,
+    0.0020000000949949026,
+    0.003000000026077032
+   ],
+   "reflectanceTexture": null,
+   "roughness": 1,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": {
+    "kind": "diffuse",
+    "filename": "flame_emit_A.png",
+    "scale": 8,
+    "twosided": true
+   },
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "near-black; flame plates add image area lights (see below)"
+  },
+  "black_flame_0_mirror": {
+   "materialId": "flame",
+   "pbrtMaterial": "diffuse",
+   "reflectance": [
+    0.0020000000949949026,
+    0.0020000000949949026,
+    0.003000000026077032
+   ],
+   "reflectanceTexture": null,
+   "roughness": 1,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": {
+    "kind": "diffuse",
+    "filename": "flame_emit_A.png",
+    "scale": 8,
+    "twosided": true
+   },
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "near-black; flame plates add image area lights (see below)"
+  },
+  "black_flame_1": {
+   "materialId": "flame",
+   "pbrtMaterial": "diffuse",
+   "reflectance": [
+    0.0020000000949949026,
+    0.0020000000949949026,
+    0.003000000026077032
+   ],
+   "reflectanceTexture": null,
+   "roughness": 1,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": {
+    "kind": "diffuse",
+    "filename": "flame_emit_A.png",
+    "scale": 8,
+    "twosided": true
+   },
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "near-black; flame plates add image area lights (see below)"
+  },
+  "black_flame_1_mirror": {
+   "materialId": "flame",
+   "pbrtMaterial": "diffuse",
+   "reflectance": [
+    0.0020000000949949026,
+    0.0020000000949949026,
+    0.003000000026077032
+   ],
+   "reflectanceTexture": null,
+   "roughness": 1,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": {
+    "kind": "diffuse",
+    "filename": "flame_emit_A.png",
+    "scale": 8,
+    "twosided": true
+   },
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "near-black; flame plates add image area lights (see below)"
+  },
+  "black_flame_2": {
+   "materialId": "flame",
+   "pbrtMaterial": "diffuse",
+   "reflectance": [
+    0.0020000000949949026,
+    0.0020000000949949026,
+    0.003000000026077032
+   ],
+   "reflectanceTexture": null,
+   "roughness": 1,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": {
+    "kind": "diffuse",
+    "filename": "flame_emit_A.png",
+    "scale": 8,
+    "twosided": true
+   },
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "near-black; flame plates add image area lights (see below)"
+  },
+  "black_flame_2_mirror": {
+   "materialId": "flame",
+   "pbrtMaterial": "diffuse",
+   "reflectance": [
+    0.0020000000949949026,
+    0.0020000000949949026,
+    0.003000000026077032
+   ],
+   "reflectanceTexture": null,
+   "roughness": 1,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": {
+    "kind": "diffuse",
+    "filename": "flame_emit_A.png",
+    "scale": 8,
+    "twosided": true
+   },
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "near-black; flame plates add image area lights (see below)"
+  },
+  "black_flame_3": {
+   "materialId": "flame",
+   "pbrtMaterial": "diffuse",
+   "reflectance": [
+    0.0020000000949949026,
+    0.0020000000949949026,
+    0.003000000026077032
+   ],
+   "reflectanceTexture": null,
+   "roughness": 1,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": {
+    "kind": "diffuse",
+    "filename": "flame_emit_A.png",
+    "scale": 8,
+    "twosided": true
+   },
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "near-black; flame plates add image area lights (see below)"
+  },
+  "black_flame_3_mirror": {
+   "materialId": "flame",
+   "pbrtMaterial": "diffuse",
+   "reflectance": [
+    0.0020000000949949026,
+    0.0020000000949949026,
+    0.003000000026077032
+   ],
+   "reflectanceTexture": null,
+   "roughness": 1,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": {
+    "kind": "diffuse",
+    "filename": "flame_emit_A.png",
+    "scale": 8,
+    "twosided": true
+   },
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "near-black; flame plates add image area lights (see below)"
+  },
+  "black_flame_4": {
+   "materialId": "flame",
+   "pbrtMaterial": "diffuse",
+   "reflectance": [
+    0.0020000000949949026,
+    0.0020000000949949026,
+    0.003000000026077032
+   ],
+   "reflectanceTexture": null,
+   "roughness": 1,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": {
+    "kind": "diffuse",
+    "filename": "flame_emit_B.png",
+    "scale": 8,
+    "twosided": true
+   },
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "near-black; flame plates add image area lights (see below)"
+  },
+  "black_flame_4_mirror": {
+   "materialId": "flame",
+   "pbrtMaterial": "diffuse",
+   "reflectance": [
+    0.0020000000949949026,
+    0.0020000000949949026,
+    0.003000000026077032
+   ],
+   "reflectanceTexture": null,
+   "roughness": 1,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": {
+    "kind": "diffuse",
+    "filename": "flame_emit_B.png",
+    "scale": 8,
+    "twosided": true
+   },
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "near-black; flame plates add image area lights (see below)"
+  },
+  "black_flame_5": {
+   "materialId": "flame",
+   "pbrtMaterial": "diffuse",
+   "reflectance": [
+    0.0020000000949949026,
+    0.0020000000949949026,
+    0.003000000026077032
+   ],
+   "reflectanceTexture": null,
+   "roughness": 1,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": {
+    "kind": "diffuse",
+    "filename": "flame_emit_B.png",
+    "scale": 8,
+    "twosided": true
+   },
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "near-black; flame plates add image area lights (see below)"
+  },
+  "black_flame_5_mirror": {
+   "materialId": "flame",
+   "pbrtMaterial": "diffuse",
+   "reflectance": [
+    0.0020000000949949026,
+    0.0020000000949949026,
+    0.003000000026077032
+   ],
+   "reflectanceTexture": null,
+   "roughness": 1,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": {
+    "kind": "diffuse",
+    "filename": "flame_emit_B.png",
+    "scale": 8,
+    "twosided": true
+   },
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "near-black; flame plates add image area lights (see below)"
+  },
+  "body": {
+   "materialId": "gold",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    1,
+    0.7799999713897705,
+    0.04500000178813934
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.6499999761581421,
+   "sidecarMetalness": 0.11999999731779099,
+   "displacementTexture": "fbmBump",
+   "areaLight": null,
+   "shape": "loopsubdiv",
+   "levels": 2,
+   "note": "hero gold; 3D grain (loopsubdiv, no UVs)"
+  },
+  "brow": {
+   "materialId": "brow",
+   "pbrtMaterial": "diffuse",
+   "reflectance": [
+    0.014000000432133675,
+    0.008999999612569809,
+    0.012000000104308128
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.800000011920929,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "flat near-black decal"
+  },
+  "brow_mirror": {
+   "materialId": "brow",
+   "pbrtMaterial": "diffuse",
+   "reflectance": [
+    0.014000000432133675,
+    0.008999999612569809,
+    0.012000000104308128
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.800000011920929,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "flat near-black decal"
+  },
+  "crest": {
+   "materialId": "flame",
+   "pbrtMaterial": "diffuse",
+   "reflectance": [
+    0.0020000000949949026,
+    0.0020000000949949026,
+    0.003000000026077032
+   ],
+   "reflectanceTexture": null,
+   "roughness": 1,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": null,
+   "shape": "loopsubdiv",
+   "levels": 1,
+   "note": "near-black; flame plates add image area lights (see below)"
+  },
+  "crest_side": {
+   "materialId": "goldDeep",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    0.23999999463558197,
+    0.1599999964237213,
+    0.054999999701976776
+   ],
+   "reflectanceTexture": "goldDeepMix",
+   "roughness": 0.6000000238418579,
+   "sidecarMetalness": 0.20000000298023224,
+   "displacementTexture": "featherBump",
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "default for goldDeep (wings/tail); plates override below"
+  },
+  "crest_side_mirror": {
+   "materialId": "goldDeep",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    0.23999999463558197,
+    0.1599999964237213,
+    0.054999999701976776
+   ],
+   "reflectanceTexture": "goldDeepMix",
+   "roughness": 0.6000000238418579,
+   "sidecarMetalness": 0.20000000298023224,
+   "displacementTexture": "featherBump",
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "default for goldDeep (wings/tail); plates override below"
+  },
+  "eye": {
+   "materialId": "eyeWhite",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    1,
+    0.6499999761581421,
+    0.23999999463558197
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.4000000059604645,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "glossy eye sheen via coat"
+  },
+  "eye_mirror": {
+   "materialId": "eyeWhite",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    1,
+    0.6499999761581421,
+    0.23999999463558197
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.4000000059604645,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "glossy eye sheen via coat"
+  },
+  "foot": {
+   "materialId": "leg",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    0.9399999976158142,
+    0.5400000214576721,
+    0.06499999761581421
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.699999988079071,
+   "sidecarMetalness": 0,
+   "displacementTexture": "scaleBumpFoot",
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "legs use scaleBumpLeg; feet override to scaleBumpFoot"
+  },
+  "foot_mirror": {
+   "materialId": "leg",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    0.9399999976158142,
+    0.5400000214576721,
+    0.06499999761581421
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.699999988079071,
+   "sidecarMetalness": 0,
+   "displacementTexture": "scaleBumpFoot",
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "legs use scaleBumpLeg; feet override to scaleBumpFoot"
+  },
+  "head": {
+   "materialId": "gold",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    1,
+    0.7799999713897705,
+    0.04500000178813934
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.6499999761581421,
+   "sidecarMetalness": 0.11999999731779099,
+   "displacementTexture": "fbmBump",
+   "areaLight": null,
+   "shape": "loopsubdiv",
+   "levels": 2,
+   "note": "hero gold; 3D grain (loopsubdiv, no UVs)"
+  },
+  "iris": {
+   "materialId": "iris",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    0.8500000238418579,
+    0.07999999821186066,
+    0.02500000037252903
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.30000001192092896,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "glossy iris"
+  },
+  "iris_mirror": {
+   "materialId": "iris",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    0.8500000238418579,
+    0.07999999821186066,
+    0.02500000037252903
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.30000001192092896,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "glossy iris"
+  },
+  "leg": {
+   "materialId": "leg",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    0.9399999976158142,
+    0.5400000214576721,
+    0.06499999761581421
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.699999988079071,
+   "sidecarMetalness": 0,
+   "displacementTexture": "scaleBumpLeg",
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "legs use scaleBumpLeg; feet override to scaleBumpFoot"
+  },
+  "leg_mirror": {
+   "materialId": "leg",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    0.9399999976158142,
+    0.5400000214576721,
+    0.06499999761581421
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.699999988079071,
+   "sidecarMetalness": 0,
+   "displacementTexture": "scaleBumpLeg",
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "legs use scaleBumpLeg; feet override to scaleBumpFoot"
+  },
+  "shine": {
+   "materialId": "shine",
+   "pbrtMaterial": "diffuse",
+   "reflectance": [
+    1,
+    1,
+    1
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.20000000298023224,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "painted catchlight decal"
+  },
+  "shine_mirror": {
+   "materialId": "shine",
+   "pbrtMaterial": "diffuse",
+   "reflectance": [
+    1,
+    1,
+    1
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.20000000298023224,
+   "sidecarMetalness": 0,
+   "displacementTexture": null,
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "painted catchlight decal"
+  },
+  "tail": {
+   "materialId": "goldDeep",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    0.23999999463558197,
+    0.1599999964237213,
+    0.054999999701976776
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.6000000238418579,
+   "sidecarMetalness": 0.20000000298023224,
+   "displacementTexture": "fbmBump",
+   "areaLight": null,
+   "shape": "loopsubdiv",
+   "levels": 2,
+   "note": "default for goldDeep (wings/tail); plates override below"
+  },
+  "tail_side": {
+   "materialId": "goldDeep",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    0.23999999463558197,
+    0.1599999964237213,
+    0.054999999701976776
+   ],
+   "reflectanceTexture": "goldDeepMix",
+   "roughness": 0.6000000238418579,
+   "sidecarMetalness": 0.20000000298023224,
+   "displacementTexture": "featherBump",
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "default for goldDeep (wings/tail); plates override below"
+  },
+  "tail_side_mirror": {
+   "materialId": "goldDeep",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    0.23999999463558197,
+    0.1599999964237213,
+    0.054999999701976776
+   ],
+   "reflectanceTexture": "goldDeepMix",
+   "roughness": 0.6000000238418579,
+   "sidecarMetalness": 0.20000000298023224,
+   "displacementTexture": "featherBump",
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "default for goldDeep (wings/tail); plates override below"
+  },
+  "wattle": {
+   "materialId": "crest",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    0.44999998807907104,
+    0.07000000029802322,
+    0.03500000014901161
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.699999988079071,
+   "sidecarMetalness": 0,
+   "displacementTexture": "skinBump",
+   "areaLight": null,
+   "shape": "plymesh",
+   "levels": 0,
+   "note": "wattle flesh; subsurface tested and rejected (see docs)"
+  },
+  "wing": {
+   "materialId": "goldDeep",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    0.23999999463558197,
+    0.1599999964237213,
+    0.054999999701976776
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.6000000238418579,
+   "sidecarMetalness": 0.20000000298023224,
+   "displacementTexture": "fbmBump",
+   "areaLight": null,
+   "shape": "loopsubdiv",
+   "levels": 2,
+   "note": "default for goldDeep (wings/tail); plates override below"
+  },
+  "wing_mirror": {
+   "materialId": "goldDeep",
+   "pbrtMaterial": "coateddiffuse",
+   "reflectance": [
+    0.23999999463558197,
+    0.1599999964237213,
+    0.054999999701976776
+   ],
+   "reflectanceTexture": null,
+   "roughness": 0.6000000238418579,
+   "sidecarMetalness": 0.20000000298023224,
+   "displacementTexture": "fbmBump",
+   "areaLight": null,
+   "shape": "loopsubdiv",
+   "levels": 2,
+   "note": "default for goldDeep (wings/tail); plates override below"
+  }
+ }
+}

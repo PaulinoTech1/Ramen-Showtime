@@ -2,9 +2,9 @@
 
 The Ramen-Showtime offline renderer produces true path-traced frames
 of game geometry. Phase 1 proves the core and the pipeline end to
-end. It does not yet render game scenes: Forge geometry integration,
-cutscene camera/lighting presets, and GPU work are later phases on
-the owner's word.
+end. The hero frame (`scenes/hero_frame/`) renders game geometry
+with this pipeline. Cutscene camera/lighting presets and GPU work
+are later phases on the owner's word.
 
 ## Architecture
 
@@ -98,26 +98,749 @@ The script then passes `-DOPENGL_INCLUDE_DIR`,
 libxinerama-dev libxcursor-dev libxi-dev libxfixes-dev
 libxrender-dev` replaces the whole procedure.
 
-## Build (Windows / MSVC, PS5Killer) — UNTESTED
+## Build (Windows / MSVC, PS5Killer) — VERIFIED (CPU-only, 2026-11-16)
 
-Not attempted in Phase 1; the notes below are the upstream
-procedure, not a verified recipe. PBRT-v4 supports Visual Studio
-2022: install CMake and VS2022 with C++ workload, then from a
-developer prompt:
+The Windows CPU build is verified and rendered the hero frame. The
+procedure below is the full run record. No GPU/CUDA/OptiX
+configuration was attempted at any point; see "GPU build status"
+at the end of this section for the blocker and the Boss-hand steps.
 
-```bat
-git clone https://github.com/mmp/pbrt-v4.git
-cd pbrt-v4
-git checkout <SHA from pbrt.lock.json>
-git submodule update --init --recursive
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release -j
+Status: WORKING. CPU-only Release build of `mmp/pbrt-v4` at the pinned
+commit, built and verified on 2026-11-16. This section records every
+command run, every prerequisite and where it came from, the
+verification evidence, the measured times, and the gotchas hit along
+the way.
+
+No GPU/CUDA/OptiX configuration was attempted at any point. The GPU
+track is stopped separately (no OptiX SDK, no admin rights); this
+build is the CPU fallback for the hero-frame render.
+
+### Build identity
+
+| Item | Value |
+| --- | --- |
+| Machine | PS5Killer, AMD Ryzen 9 5900X, 24 logical processors, 64 GB RAM |
+| OS | Windows 10 Home, build 26300 (UBR 9974), per registry read |
+| Account | `muse-build`, NOT in Administrators (`IsAdmin=False`, verified) |
+| Source | `https://github.com/mmp/pbrt-v4.git` at `20e41fd83789f12550e2c31b2047898c9e20e46c` |
+| Toolchain | Visual Studio Community 2022, MSVC 14.41.34120, `cl.exe` 19.41.34123.0, Windows SDK 10.0.22621.0 |
+| CMake | 3.29.5-msvc4, VS-bundled (full path below), generator `Visual Studio 17 2022`, platform `x64` |
+| Config | Release, default CPU options, no GPU flags, no OptiX references |
+| Binary | `C:\Users\muse-build.PS5KILLER\hero-frame\pbrt-v4\build\Release\pbrt.exe` (49,321,984 bytes) |
+| Banner | `pbrt version 4 (built Nov 16 2026 at 14:01:18)` |
+
+### 1. Prerequisites
+
+All verified live on 2026-11-16 from the SSH session unless noted.
+`cl.exe`, `cmake.exe`, `ninja.exe`, and `vswhere` are NOT on `PATH`;
+use full paths (see Section 4).
+
+| Prerequisite | Version / detail | Location |
+| --- | --- | --- |
+| Visual Studio Community 2022 | 17.11.35327.3 (probe fact) | `C:\Program Files\Microsoft Visual Studio\2022\Community` |
+| MSVC / cl.exe | 14.41.34120 / 19.41.34123.0 (configure log) | `...\VC\Tools\MSVC\14.41.34120\bin\Hostx64\x64\cl.exe` |
+| MSBuild | 17.11.9+a69bbaaf5 (build log) | VS-bundled, invoked by CMake |
+| Windows SDK | 10.0.22621.0 selected by CMake (10.0.19041.0 also present) | Windows SDK install |
+| CMake | 3.29.5-msvc4 | `...\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe` |
+| Ninja | 1.11.0 (probe fact; file verified present, NOT used) | `...\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe` |
+| Git | 2.56.0.windows.4, on `PATH` | `C:\Program Files\Git\cmd\git.exe` |
+| curl.exe | present | `C:\Windows\System32\curl.exe` |
+| PowerShell | 5.1.26100.9818 | built in |
+| OpenGL | `opengl32` from the Windows SDK (configure: `Found OpenGL: opengl32`) | Windows SDK |
+| Disk free (C:) | 338.15 GB at build time (via .NET `DriveInfo`; see gotcha G7) | 1 TB NVMe, 930.45 GB total |
+| Network | `https://www.python.org` and `https://github.com` both HTTP 200 from the PC (curl HEAD) | direct, no proxy config needed |
+
+The Visual Studio 2022 generator was chosen over Ninja so that CMake
+and MSBuild locate the toolchain themselves; no Developer Command
+Prompt / `vcvarsall.bat` environment is needed. (`vcvarsall.bat` was
+verified present at `...\VC\Auxiliary\Build\vcvarsall.bat` but never
+invoked.)
+
+#### 1.1 Python: attempted, BLOCKED, not required for this build
+
+Python was absent (`python`/`python3` missing; `C:\Windows\py.exe`
+present but finds no installed Pythons; no `%LOCALAPPDATA%\Programs\Python`
+directory). A per-user install was attempted and FAILED. No workaround
+was applied and no elevation was requested or bypassed. Details:
+
+- Release chosen: Python 3.14.10, the tenth maintenance release of
+  3.14, an expedited security release dated Oct. 25, 2026
+  (release page `https://www.python.org/downloads/release/python-31410/`).
+  The newest stable that day was 3.15.2 (same date); 3.14.10 was
+  chosen as the mature maintenance branch for a build dependency.
+- Download (HTTPS, via `curl.exe` on the PC):
+  `https://www.python.org/ftp/python/3.14.10/python-3.14.10-amd64.exe`
+  (33,498,520 bytes, 1.8 s).
+- Verification: TLS plus SHA-256 against the hash published on the
+  release page. Published
+  `92480239264744fe0386a1bd8275786fefa126e3129e56a68e22b52c73329965`;
+  downloaded file hashed identically (`Get-FileHash -Algorithm
+  SHA256`). The release page also publishes a Sigstore signature and
+  an SPDX SBOM for this file; the signature was not independently
+  verified (hash match was the check used).
+- Install command (quiet, per-user, no elevation):
+  `python-3.14.10-amd64.exe /quiet InstallAllUsers=0
+  TargetDir=C:\Users\muse-build.PS5KILLER\AppData\Local\Programs\Python\Python314
+  PrependPath=1 Include_launcher=1 InstallLauncherAllUsers=0
+  Include_test=0 /log C:\Users\muse-build.PS5KILLER\hero-frame\python-install.log`
+- Result: installer exit code 1601 after 10.2 s. Nothing was
+  installed (`TargetDir` was not created, HKCU `PATH` unchanged).
+- Root cause, from the logs: the WiX bundle failed on package
+  `core_JustForMe` with `Error 0x80070641` (Win32 1601,
+  `ERROR_INSTALL_SERVICE_FAILURE`), retried 3 times by the bundle,
+  all identical. The per-package MSI log shows the underlying error:
+  `Failed to connect to server. Error: 0x80070005` (Access Denied),
+  then `MainEngineThread is returning 1601`. The Windows Installer
+  service (`msiserver`) could not be reached from the non-admin SSH
+  session. `WixBundleElevated = 0` in the bundle log: no elevation
+  was requested or involved. `Get-Service msiserver` is itself
+  access-denied in this SSH context, so the service state could not
+  even be read. The installer left only its bundle cache under
+  `%LOCALAPPDATA%\Package Cache\` (inside the user profile).
+- Boss-hand remedy: run the identical installer command from an
+  interactive logon session on PS5Killer (or an admin-capable
+  context if the Installer service needs repair). No account is
+  needed; the installer is free. Afterward verify with
+  `python --version` in a fresh session.
+- Why the build proceeded anyway: PBRT-v4's build does not require
+  Python. Verified by inspection of the pinned tree: no `FindPython`
+  / `find_package(Python)` reference in the top-level `CMakeLists.txt`,
+  in `cmake/`, or in any `src/ext/*/CMakeLists.txt`; the configure
+  cache records `OPENEXR_BUILD_PYTHON:BOOL=OFF`. Configure and build
+  completed with no Python on the machine and no Python-related
+  error. Python remains uninstalled; nothing in this procedure
+  depends on it.
+
+#### 1.2 CUDA: present, explicitly excluded
+
+CUDA 13.2.1 is installed. `nvcc.exe` WAS on `PATH`
+(`C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.2\bin\nvcc.exe`),
+`CUDA_PATH` was set to
+`C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.2`, and `PATH`
+contained two CUDA `bin` entries. PBRT's `CMakeLists.txt` runs
+`check_language(CUDA)` and would have found `nvcc`; with no OptiX
+path it would only have warned and disabled GPU compilation, but to
+guarantee zero nvcc involvement the configure environment was
+sanitized (Section 5.3). `PBRT_OPTIX_PATH` was empty in the
+environment and stayed empty in the cache. Evidence of exclusion:
+configure reports `Looking for a CUDA compiler - NOTFOUND` /
+`CUDA not found`, the cache records
+`CMAKE_CUDA_COMPILER:FILEPATH=NOTFOUND`, and the full build log
+contains zero mentions of `nvcc`, `cuda`, or `optix`. (The single
+`gpu` match in the build log is the filename `pspec_gpu.cpp` being
+compiled by `cl.exe`; its GPU code is `#ifdef`-guarded off in a
+CPU-only build.) The built `pbrt.exe --help` lists no `--gpu` or
+`--gpu-device` options, confirming `PBRT_BUILD_GPU_RENDERER` was
+never defined.
+
+### 2. Directory layout and rules
+
+Hard rules followed throughout; keep them for any repeat:
+
+- ALL build/scratch directories live under the `muse-build` home
+  only: `C:\Users\muse-build.PS5KILLER\hero-frame\`. Nothing was
+  written to any project tree, to `C:\Users\Public`, or to any
+  shared folder.
+- Free tools only; no charges, no accounts, no paid anything.
+- The Ramen-Showtime hero tree on the VM was used read-only (scene
+  converter only); it was not edited.
+
+On the PC (`C:\Users\muse-build.PS5KILLER\hero-frame\`):
+
+| Path | Contents |
+| --- | --- |
+| `pbrt-v4\` | git clone at the pinned commit, 12 submodules, `build\` tree |
+| `pbrt-v4\build\Release\` | built executables (`pbrt.exe`, `pbrt_test.exe`, `imgtool.exe`, `pspec.exe`, `plytool.exe`, `nanovdb2pbrt.exe`, `cyhair2pbrt.exe`, `rgb2spec_opt.exe`, `soac.exe`) |
+| `cornell-test\` | Cornell verification scene, render log, `cornell-windows.png` |
+| `*.ps1`, `build-pbrt.cmd` | the scripts used (kept on the PC as the run record) |
+| `cmake-configure-*.log`, `cmake-build*.log`, `build-status.txt`, `build-wrapper-status.txt`, `verify-status.txt` | configure/build/verify logs and status markers |
+| `python-3.14.10-amd64.exe`, `python-install*.log` | the verified installer download and its failure logs |
+| `cornell.pbrt` | the transferred Cornell scene file |
+
+### 3. Remote execution method
+
+The PC was driven over SSH from the VM. Remote shell is `cmd.exe`;
+all multi-step work ran as PowerShell scripts transferred with `scp`
+and executed with `-File` (never inline `-Command` with quoting, never
+a trailing `; echo`). Full cmdlet names only.
+
+SSH invocation (used verbatim for every call; host-key checking
+never bypassed):
+
+```
+ssh -i ~/.ssh/muse-paulinopower1 -o UserKnownHostsFile=/home/hatch/.ssh/known_hosts -o ProxyCommand="python3 ~/workspace/tailscale-pc/ssh-proxy.py %h %p" muse-build@100.73.67.109
 ```
 
-`build-pbrt.sh`, `render-frame.sh`, and `render-clip.sh` are bash
-scripts; on Windows they run under Git Bash or WSL. The converter
-is plain Python 3. Verify the Windows build renders the Cornell
-box before trusting it for clips.
+File transfer used `scp` with the same `-i`, `-o UserKnownHostsFile`,
+and `-o ProxyCommand` options. Relative `scp` targets resolve under
+the `muse-build` home (e.g. `hero-frame/probe.ps1`).
+
+Script execution pattern on the PC:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\muse-build.PS5KILLER\hero-frame\<script>.ps1"
+```
+
+If an SSH `CONNECT` fails, retry up to 3 times with backoff; the
+proxy path is occasionally flaky (see gotcha G8).
+
+### 4. Procedure, in order
+
+#### 4.1 Create the scratch directory
+
+From the VM, over SSH (`cmd.exe` syntax):
+
+```
+if not exist "C:\Users\muse-build.PS5KILLER\hero-frame" mkdir "C:\Users\muse-build.PS5KILLER\hero-frame"
+```
+
+#### 4.2 Verify prerequisites
+
+A probe script confirmed: user `muse-build`, PowerShell 5.1,
+24 processors, `IsAdmin=False`, Windows build 26300, `python` /
+`python3` / `cmake` / `ninja` / `cl` absent from `PATH`, `git` and
+`curl.exe` present, `vcvarsall.bat` / VS-bundled `cmake.exe` /
+`cl.exe` / `ninja.exe` present at the paths in Section 1, no
+pre-existing `%LOCALAPPDATA%\Programs\Python`, and HTTP 200 from
+both `python.org` (installer URL) and `github.com` (pbrt-v4).
+Drive space was read with .NET `DriveInfo`, not `Get-PSDrive`
+(see gotcha G7).
+
+#### 4.3 Python install attempt (blocked; see Section 1.1)
+
+Downloaded the installer with `curl.exe --fail --silent --show-error
+--location --output <file> <url>`, verified the SHA-256 with
+`Get-FileHash`, then ran the installer with `Start-Process -Wait
+-PassThru` and the arguments in Section 1.1. Exit 1601; no install.
+Diagnosed from `python-install.log` (bundle) and
+`python-install_000_core_JustForMe.log` (MSI, UTF-16LE). No retry:
+the bundle had already retried the failing package 3 times with the
+identical error. No workaround was attempted.
+
+#### 4.4 Clone PBRT at the pinned commit (git route; tarball fallback unused)
+
+GitHub was reachable from the PC, so the preferred git route was
+used. The VM tarball fallback
+(`~/workspace/pbrt-build/pbrt-v4-20e41fd8.tar.gz`, SHA-256
+`502fb58e143313caea9c1cc916e059d9d9fbdec0ef2b2f418d77e852ceb4c1f8`)
+was verified on the VM but never needed.
+
+Commands (run from `C:\Users\muse-build.PS5KILLER\hero-frame\`,
+`git` on `PATH`):
+
+```
+git clone https://github.com/mmp/pbrt-v4.git C:\Users\muse-build.PS5KILLER\hero-frame\pbrt-v4
+cd C:\Users\muse-build.PS5KILLER\hero-frame\pbrt-v4
+git checkout 20e41fd83789f12550e2c31b2047898c9e20e46c
+git rev-parse HEAD
+git submodule update --init --recursive --depth 1
+git submodule status
+```
+
+Verification: clone took 1.5 s; `HEAD` equalled the pin exactly
+(`20e41fd8...`, commit message `(Attempt to) fix FLOAT_AS_DOUBLE
+build`, detached HEAD state); submodule init took 26.5 s and checked
+out all 12 submodules at exactly the commits PBRT's `check_ext`
+requires (re-verified independently by CMake at configure time,
+Section 5):
+
+| Submodule | Commit |
+| --- | --- |
+| `src/ext/openexr` | `f723c3940fff287c0a26b425b90a8e764823bfd4` |
+| `src/ext/openvdb` | `414bed84c2fc22e188eac7b611aa85c7edd7a5a9` |
+| `src/ext/ptex` | `054047d02b9e06e690420b407114d2872435b953` |
+| `src/ext/double-conversion` | `101e1ba89dc41ceb75090831da97c43a76cd2906` |
+| `src/ext/filesystem` | `c5f9de30142453eb3c6fe991e82dfc2583373116` |
+| `src/ext/glfw` | `7b6aead9fb88b3623e3b3725ebb42670cbe4c579` |
+| `src/ext/libdeflate` | `1fd0bea6ca2073c68493632dafc4b1ddda1bcbc3` |
+| `src/ext/lodepng` | `8c6a9e30576f07bf470ad6f09458a2dcd7a6a84a` |
+| `src/ext/qoi` | `028c75fd26e5e0758c7c711216c00404994c1ad3` |
+| `src/ext/stb` | `af1a5bc352164740c1cc1354942b1c6b72eacb8a` |
+| `src/ext/utf8proc` | `d7bf128df773c2a1a7242eb80e51e91a769fc985` |
+| `src/ext/zlib` | `5a82f71ed1dfc0bec044d9702463dbdf84ea3b71` |
+
+No nested submodules exist (no `.gitmodules` under `src/ext/*/`),
+so `--recursive` is a no-op safeguard. Git's default Windows
+line-ending handling (`core.autocrlf`) was left alone; CRLF sources
+build fine with MSVC.
+
+#### 4.5 Sanitize the environment for a CPU-only configure
+
+Before invoking CMake, in the same PowerShell process that launches
+it (so only the CMake child inherits the change; nothing persistent
+is modified):
+
+```powershell
+Remove-Item Env:\CUDA_PATH
+Remove-Item Env:\CUDA_PATH_V13_2
+Remove-Item Env:\PBRT_OPTIX_PATH   # was already empty; removed defensively
+$env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notmatch 'CUDA|NVIDIA GPU Computing Toolkit' }) -join ';'
+```
+
+This removed `CUDA_PATH`, `CUDA_PATH_V13_2`, and the two CUDA `bin`
+entries from `PATH`, so `check_language(CUDA)` reports NOTFOUND and
+no `nvcc` involvement is possible. Record what was removed; do not
+skip this step on a machine with CUDA installed.
+
+#### 4.6 Configure (Release, VS 2022 generator)
+
+Exact command (CMake by full path; source and build dirs as shown;
+no `-D` options: all defaults, which is the CPU-only configuration):
+
+```
+"C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" -S C:\Users\muse-build.PS5KILLER\hero-frame\pbrt-v4 -B C:\Users\muse-build.PS5KILLER\hero-frame\pbrt-v4\build -G "Visual Studio 17 2022" -A x64
+```
+
+Configure output was captured to `cmake-configure-out.log` /
+`cmake-configure-err.log` in `hero-frame\`. Summary in Section 5.
+Wall time: `Configuring done (34.1s)`, `Generating done (1.1s)`
+per the CMake log (35.2 s total, including the OpenEXR dependency
+downloads).
+
+IMPORTANT: do NOT run CMake via PowerShell `Start-Process -Wait`
+with `-RedirectStandardOutput` / `-RedirectStandardError`. That
+combination hung after CMake exited (see gotcha G4). For configure,
+the hang was worked around after the fact from the log files; for
+the build, output capture was done with `cmd.exe` file redirection
+(Section 4.7), which does not hang. For a repeat configure, use the
+same `cmd.exe` redirection pattern as the build.
+
+#### 4.7 Build (Release, all 24 threads)
+
+The build is driven by a `.cmd` file (CRLF line endings; see gotcha
+G6) so that output redirection stays in `cmd.exe`'s world and the
+exit code is captured safely (see gotcha G5). File
+`C:\Users\muse-build.PS5KILLER\hero-frame\build-pbrt.cmd`:
+
+```batch
+@echo off
+echo BUILD_CMD_START=%DATE% %TIME% > "C:\Users\muse-build.PS5KILLER\hero-frame\build-status.txt"
+"C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" --build "C:\Users\muse-build.PS5KILLER\hero-frame\pbrt-v4\build" --config Release --parallel 24 < NUL > "C:\Users\muse-build.PS5KILLER\hero-frame\cmake-build.log" 2>&1
+set BUILD_EXIT=%ERRORLEVEL%
+echo BUILD_CMD_END=%DATE% %TIME% >> "C:\Users\muse-build.PS5KILLER\hero-frame\build-status.txt"
+echo BUILD_CMD_EXIT=%BUILD_EXIT% >> "C:\Users\muse-build.PS5KILLER\hero-frame\build-status.txt"
+exit /b %BUILD_EXIT%
+```
+
+Invoked from PowerShell with `& cmd /c <path to build-pbrt.cmd>`
+and `$LASTEXITCODE` checked immediately after. The `build-status.txt`
+marker (start/end/exit) is written by the `.cmd` itself so the
+outcome survives even if the SSH channel drops (see gotcha G8).
+The exact build command is the same shape as PBRT's own Windows CI
+(`cmake --build build --parallel --config Release`), with an
+explicit `--parallel 24` for this 24-thread machine. No `vcvarsall`
+environment is needed: the VS generator + MSBuild find the
+toolchain. `< NUL` on stdin is defensive (nothing in the build
+reads stdin; a hanging stdin pipe has bitten this setup before).
+
+Build record (Section 6): first pass compiled and linked all 40
+projects inside a 68-second observed window; the SSH channel
+dropped before its exit code was observed; an incremental re-run
+of the identical command exited 0 in 1.8 s with zero errors and
+zero warnings, confirming the build complete. Re-running the build
+command is always safe: MSBuild is incremental.
+
+#### 4.8 Verify: help, then the Cornell box
+
+Cornell scene: generated on the VM with the repo converter
+(read-only use; the hero tree was not edited):
+
+```
+python3 ~/workspace/ramen-showtime-hero-tree/renderer/scene_to_pbrt.py \
+  ~/workspace/ramen-showtime-hero-tree/renderer/scenes/cornell.json \
+  ~/workspace/hero-frame-work/cornell.pbrt --output-image cornell-windows.png
+```
+
+Scene parameters (from `cornell.json`): 256x256, 16 spp, `path`
+integrator, `maxdepth` 5. SHA-256 of the generated file:
+`f34736dd12eaa9b6d5300a1cbfbbbbc13218599b26bd024cd46a05490481120d`.
+Transferred to the PC with `scp` as `hero-frame\cornell.pbrt`, then
+copied into `hero-frame\cornell-test\` for the render run (PBRT
+writes the Film image relative to the working directory).
+
+Help check:
+
+```
+C:\Users\muse-build.PS5KILLER\hero-frame\pbrt-v4\build\Release\pbrt.exe --help
+```
+
+Exit 0. Note: `pbrt --help` writes the usage text to stderr, not
+stdout (see gotcha G9). The option list contains `--nthreads`,
+`--seed`, `--spp`, `--outfile`, and no `--gpu` options.
+
+Render command (run with the working directory set to
+`hero-frame\cornell-test\`):
+
+```
+C:\Users\muse-build.PS5KILLER\hero-frame\pbrt-v4\build\Release\pbrt.exe --seed 0 --nthreads 24 cornell.pbrt
+```
+
+Exit 0 in 0.67 s. Full verification evidence in Section 7.
+
+### 5. Configure output summary
+
+From `cmake-configure-out.log` (7,230 bytes), all lines as printed
+by CMake 3.29.5:
+
+- `Selecting Windows SDK version 10.0.22621.0 to target Windows 10.0.26300.`
+- `The CXX compiler identification is MSVC 19.41.34123.0` (same for C);
+  `cl.exe` path `.../MSVC/14.41.34120/bin/Hostx64/x64/cl.exe`.
+- `Found Git: C:/Program Files/Git/cmd/git.exe (found version "2.56.0.windows.4")`.
+- All 12 submodule `check_ext` lines printed with the exact commits
+  in Section 4.4; no `FATAL_ERROR` (a mismatch would have failed
+  configure).
+- `Found Threads: TRUE`; `Found OpenGL: opengl32`.
+- `Could NOT find OpenEXR` (no system OpenEXR 3.1.1+; a stray 1.6.1
+  reference was rejected as unsuitable), then `OpenEXR not found;
+  building it from scratch.` OpenEXR 3.3.1-dev configured as a CMake
+  subproject. Its CMake fetched two dependencies from GitHub over
+  HTTPS into `build\_deps\`: `libdeflate` v1.18 and `Imath` v3.1.12
+  (`Imath was not found, installing from
+  https://github.com/AcademySoftwareFoundation/Imath.git (v3.1.12)`).
+  `PkgConfig` and `Doxygen` were not found; neither is needed (the
+  VM build hit the same lines).
+- `Looking for a CUDA compiler - NOTFOUND` / `CUDA not found`
+  (Section 1.2). `COMPILER_SUPPORTS_MARCH_NATIVE - Failed`
+  (expected: MSVC does not take `-march=native`; the flag only
+  applies to CUDA compiles in this CMakeLists, so
+  `PBRT_BUILD_NATIVE_EXECUTABLE=ON` is a no-op for this CPU/MSVC
+  build and the binary carries no host-specific tuning).
+- `Configuring done (34.1s)` / `Generating done (1.1s)` /
+  `Build files have been written to: .../pbrt-v4/build`.
+  Solution file `PBRT-V4.sln` present.
+
+Configure stderr held only benign diagnostics: a CMake dev warning
+(CMP0077 in libdeflate's `CMakeLists.txt`), the expected
+`FindImath.cmake` warning (Imath was then fetched), and `fatal: No
+names found, cannot describe anything.` from `git describe` inside
+a shallow submodule checkout.
+
+Cache values recorded for the record (`build\CMakeCache.txt`):
+`CMAKE_GENERATOR:INTERNAL=Visual Studio 17 2022`,
+`CMAKE_GENERATOR_PLATFORM:INTERNAL=x64`,
+`CMAKE_CUDA_COMPILER:FILEPATH=NOTFOUND`,
+`PBRT_OPTIX_PATH:PATH=` (empty),
+`OPENEXR_BUILD_PYTHON:BOOL=OFF`,
+`PBRT_USE_PREGENERATED_RGB_TO_SPECTRUM_TABLES:BOOL=OFF` (spectrum
+tables are generated at build time by the `rgb2spec_opt` host tool,
+as in the default build; no `rgb2spectrum` checkout or vcpkg needed,
+unlike PBRT's CI which uses pregenerated tables),
+`PBRT_BUILD_NATIVE_EXECUTABLE:BOOL=ON`.
+
+### 6. Build record
+
+- Pass 1: launched 14:00:18 EST, 2026-11-16. All 40 projects
+  compiled and linked; `pbrt.exe` linked at 14:01:25, last log
+  write 14:01:26 (68-second observed window). The SSH channel
+  dropped at that point and the exit code was never observed; the
+  remote process tree was reaped by the disconnect (verified: no
+  `cmake`/`MSBuild`/`cl`/`link` processes remained, wrapper
+  PowerShell gone). The pass-1 log was preserved as
+  `cmake-build-pass1.log` on the PC and copied to the VM.
+- Pass 2: identical command, launched 14:05:13 EST. Exit 0 in
+  1.8 s (`BUILD_CMD_START=14:05:15.90`, `BUILD_CMD_END=14:05:17.69`,
+  `BUILD_CMD_EXIT=0` in `build-status.txt`). 42-line log, all
+  projects reported up to date, zero errors, zero warnings. This
+  confirms pass 1 had completed every target.
+- Total build activity: ~68 s (full compile+link) + 1.8 s
+  (incremental confirmation) + 35.2 s configure. Treat the 68 s as
+  an observed window (launch to last log write), not a stopwatch
+  measurement of the compiler alone; the machine was otherwise idle.
+- Pass-1 warnings: 189 compiler warnings, zero errors. By code:
+  122x C4244, 56x C4267, 9x C4996, 1x C4334, 1x C4005. All benign
+  conversion/deprecation warnings of the kind this codebase
+  produces under MSVC; none fail the build.
+- Pass-1 log contains zero mentions of `nvcc`, `cuda`, or `optix`.
+- Outputs in `pbrt-v4\build\Release\`:
+
+| Executable | Bytes |
+| --- | --- |
+| `pbrt.exe` | 49,321,984 |
+| `pbrt_test.exe` | 49,180,672 |
+| `imgtool.exe` | 47,162,368 |
+| `plytool.exe` | 46,600,192 |
+| `pspec.exe` | 46,236,672 |
+| `nanovdb2pbrt.exe` | 42,117,632 |
+| `cyhair2pbrt.exe` | 28,672 |
+| `soac.exe` | 57,344 |
+| `rgb2spec_opt.exe` | 45,056 |
+
+(`pbrt_test.exe` was built but not run; running the unit suite was
+out of scope for this task. The Cornell render in Section 7 is the
+functional verification.)
+
+### 7. Verification evidence
+
+#### 7.1 Help / banner
+
+`pbrt.exe --help` exits 0 and prints the full usage text (options
+listed in Section 4.8). Every render prints the banner:
+
+```
+pbrt version 4 (built Nov 16 2026 at 14:01:18)
+Copyright (c)1998-2021 Matt Pharr, Wenzel Jakob, and Greg Humphreys.
+```
+
+#### 7.2 Cornell box render
+
+Command: Section 4.8. Exit 0, wall time 0.67 s, 24 threads
+(`--nthreads 24`), seed 0, 256x256, 16 spp, `path` integrator.
+Render log shows the progress lines and one expected warning:
+
+```
+Warning: cornell-windows.png: 4350 out of gamut pixel channels clamped to [0,1].
+```
+
+(This clamp warning is normal for the bright ceiling area light;
+it is not an error.)
+
+Output: `cornell-windows.png`, 256x256, 8-bit RGB, 143,203 bytes,
+SHA-256 `512d720dc64a4773db8e5bdf8d3bd95ae8879431e1cb0b012ca9569a2e8827cb`.
+The hash is recorded only; hash equality with the VM/GCC render
+(`0bf203d1...`) was explicitly NOT required, because MSVC vs GCC
+floating-point/libm differences can legitimately change bits. The
+hashes do differ, as expected; the aggregate statistics match
+(see below).
+
+Brightness (mean of per-pixel `(R+G+B)/3`, 0-255 scale):
+
+| Measurement | Value |
+| --- | --- |
+| VM established path result (reference) | 82.59 |
+| This build, all 65,536 pixels (VM re-analysis with PIL) | 82.58 |
+| This build, stride-8 sample, 1,024 pixels (on-PC .NET analysis) | 82.35 |
+
+The full-pixel mean matches the reference to 0.01. The image is
+not black: pure-black fraction 0.0241 (all pixels; shadowed
+corners/crevices only).
+
+Probe pixels (identical values from the on-PC `System.Drawing`
+read and the VM PIL re-read, confirming the transferred file):
+
+| Probe | Location (x,y) | RGB | Read |
+| --- | --- | --- | --- |
+| Left wall | (32, 128) | 137, 33, 32 | red |
+| Right wall | (224, 128) | 54, 113, 63 | green |
+| Ceiling light | (128, 32) | 255, 255, 255 | white area light |
+| Floor | (128, 224) | 105, 93, 95 | neutral, slight warm bounce |
+| Center | (128, 128) | 95, 82, 77 | neutral |
+| Short-box area | (64, 192) | 11, 1, 1 | shadowed box side |
+| Tall-box area | (176, 160) | 73, 79, 68 | neutral box face |
+
+Visual read (rendered PNG inspected on the VM): textbook Cornell
+box. Red left wall, green right wall, white back/floor/ceiling,
+bright white rectangular ceiling area light, two boxes (short box
+front-left in shadow with a lit glossy top, tall box center-right
+with lit and shadowed faces), visible red/green color bleeding
+onto the floor and back wall (global illumination working).
+Uniform fine grain is present throughout, as expected at 16 spp
+with an unbiased path integrator; it is not a defect.
+
+The rendered PNG is kept at `~/workspace/hero-frame-work/cornell-windows.png`
+on the VM, next to the scene file `~/workspace/hero-frame-work/cornell.pbrt`.
+
+#### 7.3 Hero-frame time calibration
+
+Cornell: 0.67 s for 65,536 pixels at 16 spp on 24 threads.
+A 2560x1440 frame has 3,686,400 pixels, 56.25x more. Naive linear
+pixel scaling at the same spp/integrator gives 0.67 x 56.25 = 37.7 s.
+Treat this as a rough lower-bound calibration only: the hero scene
+has far more geometry and lights than the Cornell box, and spp may
+differ. Scale the estimate with spp and scene complexity, use
+`--write-partial-images` for long renders so progress is visible on
+disk, and measure the first hero render rather than trusting the
+extrapolation.
+
+### 8. Rendering the hero frame (for the later agent)
+
+Binary (CPU-only; no `--gpu` flag exists in this build):
+
+```
+C:\Users\muse-build.PS5KILLER\hero-frame\pbrt-v4\build\Release\pbrt.exe
+```
+
+Template (run from the directory holding the scene, or pass
+`--outfile`; the Film `filename` in the `.pbrt` file is relative
+to the working directory):
+
+```
+pbrt.exe --seed 0 --nthreads 24 --spp <n> <scene>.pbrt
+```
+
+Useful flags (from `--help`): `--spp <n>` overrides the scene's
+sample count; `--outfile <filename>` overrides the Film filename;
+`--write-partial-images` writes progress images during the render;
+`--quiet` suppresses non-error output; `--stats` prints statistics
+after rendering. Keep the working directory under the `muse-build`
+home. The build is incremental: if sources ever change, re-run the
+Section 4.7 command; a no-op re-run takes ~2 s.
+
+### 9. Gotchas
+
+G1. Tools not on PATH. `cl.exe`, `cmake.exe`, `ninja.exe`, and
+`vswhere` are absent from `PATH` in the SSH session. Use full
+paths (Section 1). The VS 2022 CMake generator avoids needing the
+Developer Command Prompt entirely; prefer it over Ninja (which
+would need `vcvarsall.bat` environment import, a quoting hazard
+through SSH).
+
+G2. PowerShell via `-File` only. Run scripts as
+`powershell -NoProfile -ExecutionPolicy Bypass -File "<path>"`
+with no trailing `; echo` or other appended commands. Full cmdlet
+names only (no aliases). Write scripts on the VM, transfer with
+`scp`, run with `-File`. Inline `-Command` strings mangle
+quoting through SSH + `cmd.exe`.
+
+G3. `$ErrorActionPreference = 'Stop'` + native stderr =
+`NativeCommandError`. A native program's stderr output becomes a
+terminating error under `Stop` (observed with the `pbrt --help`
+capture and documented for `sdkmanager` in prior work). Build and
+verify scripts use `$ErrorActionPreference = 'Continue'`, check
+`$LASTEXITCODE` explicitly after every native call, and redirect
+native output to files.
+
+G4. `Start-Process -Wait` with `-RedirectStandardOutput` /
+`-RedirectStandardError` HANGS. Observed on configure: `cmake.exe`
+exited (build files written, log complete, no CMake/MSBuild
+process remaining) but the waiting PowerShell never returned; the
+wedged process (verified by PID + start time before killing) had
+to be stopped with `Stop-Process -Force`. Never use that
+combination for long-running native tools here. Use `cmd.exe`
+file redirection (`> log 2>&1` inside a `.cmd` file) instead,
+which waits correctly on the child exit.
+
+G5. Batch-file `ERRORLEVEL` hazard. A `rem` comment (or any
+command, including `echo`) between a command and its error check
+resets `ERRORLEVEL` and masks failures. In `build-pbrt.cmd` the
+exit code is captured on the very next line with
+`set BUILD_EXIT=%ERRORLEVEL%`, and all later lines use
+`%BUILD_EXIT%`. Never insert lines between the build command and
+the capture line.
+
+G6. `.cmd` files need CRLF. Write them with CRLF line endings
+(convert on the VM before `scp`); LF-only batch files misbehave
+under `cmd.exe`. `.ps1` files are fine with LF.
+
+G7. sshd-context limits. `fsutil`, `tasklist`, CIM/WMI, and
+`Get-Service` are access-denied in the SSH session. Use `dir` for
+disk space, .NET `[System.IO.DriveInfo]::GetDrives()` for free
+space (note: `Get-PSDrive` reported `FreeGB=0` for every drive in
+this context; do not trust it), registry reads for OS version,
+and `Get-Process` for process checks (some processes show blank
+CPU/start-time; that is an access boundary, not an error).
+
+G8. SSH channel drops leave half-open local sockets. Twice, the
+local `ssh` client kept waiting after the remote side was gone:
+once for the wedged configure PowerShell (G4), once when the
+channel dropped mid-build and the remote tree was reaped (build
+log frozen at the last linked target). Defenses used: status /
+marker files written by the remote scripts themselves
+(`build-status.txt`, `build-wrapper-status.txt`,
+`verify-status.txt`), so a fresh short SSH session can verify the
+outcome from files; incremental builds, so a re-run after a drop
+is cheap and safe; and never trusting a hung session's silence.
+If a session hangs with no remote process activity, verify from a
+fresh session, then kill the local client. Do not re-run a build
+blind while an earlier instance might still be running; check
+with `Get-Process` first.
+
+G9. `pbrt --help` writes usage to stderr. Capturing it with
+PowerShell `2>` redirection produces `NativeCommandError` wrapper
+text around the first line (cosmetic; the full text lands in the
+file). Prefer `cmd.exe` redirection for clean logs. Likewise the
+render's clamp warning goes to stderr while the banner and
+progress go to stdout.
+
+G10. `py.exe` is not Python. `C:\Windows\py.exe` exists but
+reports no installed Pythons. Do not mistake its presence for a
+working Python. After any future Python install, verify with
+`python --version` in a FRESH SSH session (a `PATH` change in
+HKCU is only picked up by new sessions) and with `py --list`.
+
+G11. Configure downloads dependencies. OpenEXR's CMake fetches
+Imath v3.1.12 and libdeflate v1.18 from GitHub into
+`build\_deps\` at configure time. The PC needs HTTPS access to
+`github.com` at configure time (verified). No vcpkg, no Chocolatey,
+no admin-installed packages are needed; do not install them to
+"help" the build.
+
+G12. Do not "fix" the Python failure with a service change.
+Starting, reconfiguring, or repairing `msiserver`, and any
+`msiexec /regserver` style repair, needs admin rights this account
+does not have. The failure is a Boss-hand item (Section 1.1). The
+embeddable Python zip was deliberately NOT substituted: the task
+required the installer route or a blocker report, and the build
+does not need Python.
+
+### 10. File inventory
+
+On the VM (workspace):
+
+| Path | Contents |
+| --- | --- |
+| `~/workspace/hero-frame-work/windows-cpu-build-procedure.md` | this document |
+| `~/workspace/hero-frame-work/cornell.pbrt` | generated Cornell scene (SHA-256 `f34736dd...`) |
+| `~/workspace/hero-frame-work/cornell-windows.png` | rendered Cornell box (SHA-256 `512d720d...`) |
+| `~/workspace/pbrt-build/pbrt-v4-20e41fd8.tar.gz` | fallback source tarball (verified, unused; SHA-256 `502fb58e...`) |
+
+Log copies retrieved to the VM during the run (configure stdout /
+stderr, `CMakeCache.txt`, pass-1 and pass-2 build logs, Python
+installer bundle + MSI logs) were working copies; the authoritative
+copies remain on the PC under `hero-frame\` (Section 2).
+
+### 11. Rebuild
+
+Incremental (safe to re-run any time; ~2 s when up to date):
+
+```
+& cmd /c C:\Users\muse-build.PS5KILLER\hero-frame\build-pbrt.cmd
+```
+
+(from PowerShell; check `$LASTEXITCODE`, or read
+`build-status.txt`). Clean rebuild: delete
+`pbrt-v4\build\`, re-run configure (Section 4.6, after the Section
+4.5 sanitization), then build (Section 4.7). A clean rebuild
+re-downloads Imath/libdeflate at configure time. Never delete or
+modify the `pbrt-v4` source checkout to "clean" it; the pinned
+commit + submodule SHAs are the verified state.
+
+### GPU build status (blocked, 2026-11-16)
+
+The GPU renderer is BLOCKED on PS5Killer:
+
+- No OptiX SDK is installed, and `PBRT_OPTIX_PATH` is empty. PBRT
+  requires OptiX for its GPU renderer; CUDA alone (13.2.1 is
+  installed) is not enough.
+- The `muse-build` account is NOT an administrator
+  (`IsAdmin=False`), and the Windows Installer service is
+  unreachable from the SSH session, so SDK/tool installs from the
+  remote session fail (the Python 3.14.10 installer failed with
+  exit 1601, `ERROR_INSTALL_SERVICE_FAILURE`, for the same reason).
+- Python remains uninstalled on the PC. It is NOT needed to build
+  PBRT, but it IS needed to run the converter and render scripts
+  on the PC; today the converter runs on the VM and only `.pbrt` +
+  assets transfer to the PC.
+
+Boss-hand steps (interactive logon session on PS5Killer, admin
+capable if the Installer service needs repair):
+
+1. Download the NVIDIA OptiX SDK (free; needs an NVIDIA developer
+   account) and install it. Check the OptiX release notes for the
+   CUDA version it requires; CUDA 13.2.1 is installed.
+2. Set `PBRT_OPTIX_PATH` to the OptiX install directory.
+3. Re-run configure WITHOUT the Section 4.5 CUDA sanitization
+   (keep CUDA on `PATH`), then build per Section 4.7.
+4. Verify `pbrt.exe --help` shows `--gpu` / `--gpu-device`, re-run
+   the Cornell verification, and re-check determinism before
+   trusting the GPU build for frames.
+5. Python (optional, for on-PC converter use): run the verified
+   installer already on the PC at
+   `C:\Users\muse-build.PS5KILLER\hero-frame\python-3.14.10-amd64.exe`
+   with the Section 1.1 arguments from an interactive session,
+   then verify `python --version` in a fresh session.
+
+Until then, all rendering on PS5Killer is CPU-only, and the CPU
+build above is the working path.
 
 ## Render a frame
 
@@ -130,11 +853,15 @@ bash renderer/render-frame.sh renderer/scenes/cornell.json /tmp/cornell-ao.png \
 ```
 
 Flags override the scene's render block: `--spp`, `--integrator`,
-`--maxdepth`, `--width`, `--height`, `--seed`, `--nthreads`,
-`--camera-position`, `--camera-lookat`, `--pbrt`. The script
-fails closed on any error and verifies the output file exists and
-is non-empty. Same seed + same settings = byte-identical output
-(verified in Phase 1; see the report).
+`--maxdepth`, `--width`, `--height`, `--format`, `--seed`,
+`--nthreads`, `--camera-position`, `--camera-lookat`, `--pbrt`.
+`--format png|exr` overrides `render.format` and must agree with
+the output filename's extension. `--asset-root DIR` (repeatable)
+adds a directory outside the scene file's directory from which
+PLY and imagemap files may be read; see `scene-schema.md`. The
+script fails closed on any error and verifies the output file
+exists and is non-empty. Same seed + same settings = byte-identical
+output (verified in Phase 1; see the report).
 
 ## Render a clip
 
@@ -152,13 +879,16 @@ guard refuses >48 frames, >640x360, or >32 spp without
 
 ## Known limits (Phase 1)
 
-- Schema is minimal: triangle meshes, one material model
-  (color/metalness/roughness), point + area lights, perspective
-  camera. No transforms, instancing, textures, volumes, or
-  explicit normals. See `scene-schema.md`.
+- Schema: triangle meshes (inline, PLY, loop-subdivided), legacy
+  and typed materials, textures, homogeneous media, point + area
+  lights, perspective/thin-lens cameras. No transforms, instancing,
+  or explicit normals. See `scene-schema.md`.
 - CPU rendering only. No GPU path exists yet; PBRT's GPU renderer
-  is a later phase.
-- Windows/MSVC build is untested (see above).
+  is a later phase (see GPU build status in the Windows build
+  section).
+- Windows/MSVC CPU build verified 2026-11-16 (see above). GPU
+  build blocked: no OptiX SDK, no admin; Boss-hand steps in the
+  Windows build section.
 - `render-clip.sh` renders frames serially, one `pbrt` process per
   frame. Parallel frame dispatch is a later optimization.
 - The converter emits no `ColorSpace` directive: PBRT defaults
