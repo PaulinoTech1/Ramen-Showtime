@@ -1,0 +1,6 @@
+# Build outputs are not tracked: generated clips, mixes, and renders.
+sources/
+renders/
+*.mp4
+*.wav
+tmp/
