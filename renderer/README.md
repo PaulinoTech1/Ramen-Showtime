@@ -804,43 +804,159 @@ re-downloads Imath/libdeflate at configure time. Never delete or
 modify the `pbrt-v4` source checkout to "clean" it; the pinned
 commit + submodule SHAs are the verified state.
 
-### GPU build status (blocked, 2026-11-16)
+### GPU build status (WORKING, 2026-11-17)
 
-The GPU renderer is BLOCKED on PS5Killer:
+The GPU renderer is ESTABLISHED on PS5Killer: PBRT-v4 at the pinned
+commit, built with CUDA 13.2 + OptiX 9.1.0, renders on the RTX 3090
+Ti, deterministically. History: blocked 2026-11-16 (no OptiX SDK, no
+admin from the `muse-build` SSH session); unblocked 2026-11-17 from
+an interactive session with Boss present.
 
-- No OptiX SDK is installed, and `PBRT_OPTIX_PATH` is empty. PBRT
-  requires OptiX for its GPU renderer; CUDA alone (13.2.1 is
-  installed) is not enough.
-- The `muse-build` account is NOT an administrator
-  (`IsAdmin=False`), and the Windows Installer service is
-  unreachable from the SSH session, so SDK/tool installs from the
-  remote session fail (the Python 3.14.10 installer failed with
-  exit 1601, `ERROR_INSTALL_SERVICE_FAILURE`, for the same reason).
-- Python remains uninstalled on the PC. It is NOT needed to build
-  PBRT, but it IS needed to run the converter and render scripts
-  on the PC; today the converter runs on the VM and only `.pbrt` +
-  assets transfer to the PC.
+#### GPU build identity
 
-Boss-hand steps (interactive logon session on PS5Killer, admin
-capable if the Installer service needs repair):
+| Item | Value |
+| --- | --- |
+| Account | `ps5killer` (interactive logon), NOT an administrator (`WindowsPrincipal.IsInRole(Administrator)` = False) |
+| GPU / driver | NVIDIA GeForce RTX 3090 Ti, 24,564 MiB, driver 621.01 (`nvidia-smi`), detected arch `sm_86` |
+| CUDA | 13.2, `nvcc` V13.2.78 (`nvcc --version`), `CUDA_PATH=C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.2` |
+| OptiX | SDK 9.1.0 (`#define OPTIX_VERSION 90100` in `include\optix.h`), installed at `C:\ProgramData\NVIDIA Corporation\OptiX SDK 9.1.0` |
+| Toolchain | MSVC 14.41.34120 / `cl.exe` 19.41.34123, CMake 3.29.5-msvc4, Ninja (VS-bundled) |
+| Source | fresh clone `C:\Users\PS5Killer\pbrt-gpu\pbrt-v4` at `20e41fd83789f12550e2c31b2047898c9e20e46c`, tree `4760a626084fc72d2e76911a2254d356030b8aab` (matches `pbrt.lock.json`); 12 submodules at the Section 4.4 commits |
+| Build dir | `C:\Users\PS5Killer\pbrt-gpu\pbrt-v4\build-gpu-ninja` (Release) |
+| Binary | `...\build-gpu-ninja\pbrt.exe`, 98,507,776 bytes, banner `pbrt version 4 (built Nov 17 2026 at 01:22:21)` |
 
-1. Download the NVIDIA OptiX SDK (free; needs an NVIDIA developer
-   account) and install it. Check the OptiX release notes for the
-   CUDA version it requires; CUDA 13.2.1 is installed.
-2. Set `PBRT_OPTIX_PATH` to the OptiX install directory.
-3. Re-run configure WITHOUT the Section 4.5 CUDA sanitization
-   (keep CUDA on `PATH`), then build per Section 4.7.
-4. Verify `pbrt.exe --help` shows `--gpu` / `--gpu-device`, re-run
-   the Cornell verification, and re-check determinism before
-   trusting the GPU build for frames.
-5. Python (optional, for on-PC converter use): run the verified
-   installer already on the PC at
-   `C:\Users\muse-build.PS5KILLER\hero-frame\python-3.14.10-amd64.exe`
-   with the Section 1.1 arguments from an interactive session,
-   then verify `python --version` in a fresh session.
+The `muse-build` hero-frame tree (`C:\Users\muse-build.PS5KILLER\hero-frame`)
+is access-denied from the `ps5killer` account, so the GPU build is a
+separate fresh clone; the CPU build in that tree was not touched.
 
-Until then, all rendering on PS5Killer is CPU-only, and the CPU
-build above is the working path.
+#### Prerequisites added
+
+1. OptiX SDK 9.1.0. Free; the download needs an NVIDIA Developer
+   Program login (Boss downloaded it with his own account from
+   `https://developer.nvidia.com/designworks/optix/download`).
+   Installer `NVIDIA-OptiX-SDK-9.1.0-win64.exe`, 57,659,400 bytes,
+   SHA-256 `0b3134059ca6d2a3e2f7cc034712186ce06c3675b1b8d110f3edc3db6b2b56a1`,
+   Authenticode Valid, signer `CN=NVIDIA Corporation` (DigiCert
+   Trusted G4 Code Signing CA1). Its manifest is
+   `requireAdministrator`: it was launched from the session and Boss
+   approved the UAC prompt. Exit 0, 23 s, default directory.
+   Compatibility: the download page requires an R590+ driver (621.01
+   installed) and "a recent CUDA toolkit" (no version pin); CUDA 13.2
+   worked.
+2. `PBRT_OPTIX_PATH` persisted for the user account:
+   `[Environment]::SetEnvironmentVariable('PBRT_OPTIX_PATH', 'C:\ProgramData\NVIDIA Corporation\OptiX SDK 9.1.0', 'User')`;
+   verified in `HKCU\Environment` (`reg query`) and from a new
+   PowerShell process. Processes started before the change do not see
+   it; the configure script also sets it explicitly.
+3. Python: 3.11.9 was already installed for this account
+   (`python --version`; `py --list` also shows 3.10 and 3.14). The
+   converter runs on the PC: `scene_to_pbrt.py` output for
+   `cornell.json` is byte-identical to the VM file (`f34736dd...`)
+   after CRLF to LF normalization (Python on Windows writes CRLF;
+   PBRT parses both, verified).
+
+#### Generator: Ninja, NOT the Section 4.6 Visual Studio generator
+
+The Section 4.6 VS generator cannot see CUDA on this machine. Its
+configure ran clean but reported `Looking for a CUDA compiler -
+NOTFOUND` / `CUDA not found` with `nvcc` on `PATH`. A minimal
+`project(p LANGUAGES CXX CUDA)` with `-G "Visual Studio 17 2022"`
+gives the exact error `No CUDA toolset found.`
+(`CMakeDetermineCompilerId.cmake:563`). Cause: the CUDA 13.2 install
+lacks the CUDA Visual Studio Integration component (no
+`%CUDA_PATH%\extras\` directory, no `CUDA 13.2.props` under VS
+`BuildCustomizations`). Adding it means modifying the CUDA install,
+which was out of scope; Boss chose the Ninja generator instead.
+`nvcc` 13.2 + MSVC 14.41 was proven first with PBRT's own probe:
+`nvcc -lcuda cmake\checkcuda.cu -ccbin <MSVC cl.exe>` inside
+`vcvarsall x64` built and printed `sm_86` (exit 0).
+
+Configure (`C:\Users\PS5Killer\pbrt-gpu\configure-gpu-ninja.cmd`,
+CRLF, cmd.exe redirection per gotchas G4-G6; CUDA left on `PATH`, NO
+Section 4.5 sanitization):
+
+```batch
+call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvarsall.bat" x64
+set "PBRT_OPTIX_PATH=C:\ProgramData\NVIDIA Corporation\OptiX SDK 9.1.0"
+"<VS CMake>\cmake.exe" -S C:\Users\PS5Killer\pbrt-gpu\pbrt-v4 -B C:\Users\PS5Killer\pbrt-gpu\pbrt-v4\build-gpu-ninja -G Ninja "-DCMAKE_MAKE_PROGRAM=<VS>\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe" -DCMAKE_BUILD_TYPE=Release "-DPBRT_OPTIX_PATH=C:\ProgramData\NVIDIA Corporation\OptiX SDK 9.1.0"
+```
+
+(`<VS CMake>` = the Section 1 CMake path; `<VS>` =
+`C:\Program Files\Microsoft Visual Studio\2022\Community`.)
+
+Configure findings (`cmake-configure-gpu-ninja.log`): `Looking for a
+CUDA compiler - C:/Program Files/NVIDIA GPU Computing
+Toolkit/CUDA/v13.2/bin/nvcc.exe`, `Found CUDA: 13.2.78`, `The CUDA
+compiler identification is NVIDIA 13.2.78`, `Detected CUDA
+Architecture: sm_86`, `Configuring done (27.1s)`. Cache:
+`PBRT_OPTIX_PATH:PATH=C:/ProgramData/NVIDIA Corporation/OptiX SDK 9.1.0`;
+`build.ninja` defines `PBRT_BUILD_GPU_RENDERER` and passes
+`--gpu-architecture=sm_86`. Benign CMake dev warnings: CMP0146
+(FindCUDA) and CMP0104 (empty `CUDA_ARCHITECTURES`; PBRT passes the
+arch flag itself). The earlier VS-generator attempt lives in a
+separate `build-gpu\` directory and is unused.
+
+Build (`build-gpu-ninja.cmd`: `vcvarsall x64`, then `cmake --build
+...\build-gpu-ninja --config Release --parallel 24`, exit captured on
+the next line per G5): exit 0, 2026-11-17 01:21:15 to 01:23:18 (125 s
+wall), 471/471 steps, zero errors, 170 warning lines. No PBRT source
+was patched. CUDA 13.2 + MSVC 14.41 + OptiX 9.1 is therefore
+VERIFIED for this pin.
+
+#### Verification (2026-11-17)
+
+`pbrt.exe --help` lists `--gpu  Use the GPU for rendering.` and
+`--gpu-device <index>  Use specified GPU for rendering.`
+
+Cornell (repo converter, `cornell.json`: 256x256, 16 spp, halton,
+`path`, maxdepth 5), all with `--seed 0` and `--outfile`:
+
+| Run | Flags | Exit | SHA-256 of PNG |
+| --- | --- | --- | --- |
+| GPU path #1 | `--gpu` | 0 | `922df6895cdc4a9624cfe25b7cd795a3a387c560feb59a2a46036cd49c922eca` |
+| GPU path #2 | `--gpu` | 0 | `922df6895cdc4a9624cfe25b7cd795a3a387c560feb59a2a46036cd49c922eca` |
+| CPU path #1 (same binary) | `--nthreads 24` | 0 | `512d720dc64a4773db8e5bdf8d3bd95ae8879431e1cb0b012ca9569a2e8827cb` |
+| CPU path #2 (same binary) | `--nthreads 24` | 0 | `512d720dc64a4773db8e5bdf8d3bd95ae8879431e1cb0b012ca9569a2e8827cb` |
+| GPU, scene integrator `bdpt` | `--gpu` | 0 | `922df689...` (volpath; see below) |
+| GPU, scene integrator `ambientocclusion` | `--gpu` | 0 | `922df689...` (volpath; see below) |
+
+- GPU determinism: two identical GPU runs, identical hashes. PASS.
+- GPU vs CPU: hashes differ (expected; the GPU wavefront renderer
+  is a different implementation). GPU mean brightness 82.47 vs CPU
+  82.58 (mean of per-pixel `(R+G+B)/3`, 0-255, all 65,536 pixels,
+  .NET `System.Drawing`); GPU probes left wall 140,31,31 (red),
+  right wall 58,114,65 (green), ceiling light 255,255,255. 4327 vs
+  4350 clamped channels.
+- The CPU mode of the GPU binary reproduces the Section 7.2 CPU
+  render bit for bit (`512d720d...`, mean 82.58, identical probe
+  pixels), so the Ninja/GPU build did not change CPU results.
+- bdpt / ambientocclusion on the GPU: NOT AVAILABLE. PBRT prints
+  `Ignoring specified integrator "bdpt": the wavefront integrator
+  always uses a "volpath" integrator.` (same for
+  `ambientocclusion`) and renders volpath; both hashes equal the path
+  hash. This is PBRT-v4's design: the GPU (wavefront) renderer only
+  implements volpath. bdpt and ambientocclusion remain CPU-only
+  (render without `--gpu`).
+- GPU use: during each `--gpu` run `nvidia-smi
+  --query-compute-apps` listed `...\build-gpu-ninja\pbrt.exe` as a
+  compute process (never during the CPU runs). The 16 spp render
+  itself takes ~0.1 s (1.4 s wall incl. startup; the first run 5.5 s
+  incl. OptiX module compile), too short to sample reliably. An
+  8192 spp run of the same scene (`--gpu --seed 0 --spp 8192`, 22.7 s
+  wall) held `utilization.gpu` at 85-91% (200 ms samples) against an
+  idle baseline of 2-17% before and after. PASS.
+
+#### GPU usage
+
+```
+C:\Users\PS5Killer\pbrt-gpu\pbrt-v4\build-gpu-ninja\pbrt.exe --gpu --seed 0 --outfile <out.png> <scene>.pbrt
+```
+
+`--gpu-device <index>` selects a GPU (only device 0 exists). Use
+`path` or `volpath` scenes for GPU renders; any other integrator is
+replaced by volpath with only a warning. Rebuild: re-run
+`build-gpu-ninja.cmd` (incremental). The CPU build in Sections 4-11
+is unchanged and remains valid.
 
 ## Render a frame
 
@@ -883,12 +999,11 @@ guard refuses >48 frames, >640x360, or >32 spp without
   and typed materials, textures, homogeneous media, point + area
   lights, perspective/thin-lens cameras. No transforms, instancing,
   or explicit normals. See `scene-schema.md`.
-- CPU rendering only. No GPU path exists yet; PBRT's GPU renderer
-  is a later phase (see GPU build status in the Windows build
-  section).
-- Windows/MSVC CPU build verified 2026-11-16 (see above). GPU
-  build blocked: no OptiX SDK, no admin; Boss-hand steps in the
-  Windows build section.
+- GPU rendering established on PS5Killer (CUDA 13.2 + OptiX 9.1,
+  volpath only; see GPU build status in the Windows build section).
+  bdpt and ambientocclusion are CPU-only. The VM renders CPU-only.
+- Windows/MSVC CPU build verified 2026-11-16; Windows GPU build
+  verified 2026-11-17 (Ninja generator; see above).
 - `render-clip.sh` renders frames serially, one `pbrt` process per
   frame. Parallel frame dispatch is a later optimization.
 - The converter emits no `ColorSpace` directive: PBRT defaults
