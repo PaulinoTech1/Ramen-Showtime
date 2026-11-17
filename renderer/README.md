@@ -1067,18 +1067,27 @@ increasing; cameras interpolate linearly between them. The clip
 guard refuses >48 frames, >640x360, or >32 spp without
 `--allow-large`.
 
-Devices: `--device auto|gpu|cpu` is passed to `render-frame.sh` for
-every frame (default `auto`). `--device both` (opt-in) runs a GPU
-worker and a CPU worker (`--nthreads` threads) that claim frames
-from one shared queue (atomic per-frame claims; the faster device
-takes more frames). It requires a GPU build and a path/volpath
-integrator and fails closed otherwise. Every clip writes
-`frames.txt` (`frame device seconds`) next to the frames.
-`--frames-dir DIR` keeps the frames; `--no-video` skips the ffmpeg
-stitch (PS5Killer has no ffmpeg; stitch on the VM).
+Devices: GPU only (Boss decision 2026-11-17). `--device auto|gpu|cpu`
+(default `auto`) is resolved once per clip, so every frame of a clip
+renders on the same device: on PS5Killer a path/volpath clip renders
+entirely on the GPU; bdpt/ambientocclusion clips (CPU-only in PBRT)
+render on the CPU; `--device gpu` with a CPU-only integrator fails
+before any frame renders. There is no CPU+GPU frame split. Every
+clip writes `frames.txt` (`frame device seconds`) next to the
+frames. `--frames-dir DIR` keeps the frames; `--no-video` skips the
+ffmpeg stitch (PS5Killer has no ffmpeg; stitch on the VM).
 
-Measured on PS5Killer 2026-11-17 (Cornell dolly, 24 frames,
-256x256, VS-built binary, `--no-video`):
+Verified 2026-11-17 (VS-built binary, Cornell dolly, 24 frames,
+16 spp): default clip -> `rendering 24 frames on gpu`, `gpu=24`,
+~2.0 s/frame; a second render is byte-identical for all 24 frames;
+frame 0 hashes `922df689...` (the single-frame GPU Cornell hash);
+`--integrator bdpt` -> `cpu=24`; `--device gpu --integrator bdpt`
+-> exit 1 before rendering.
+
+Why no CPU+GPU split: a `--device both` split (GPU and CPU workers
+sharing the frame queue) was built and measured on PS5Killer
+2026-11-17, then removed (Cornell dolly, 24 frames, 256x256,
+`--no-video`):
 
 | Run | Wall | Frames by device | CPU % (mean) | GPU % (max) |
 | --- | --- | --- | --- | --- |
@@ -1088,16 +1097,12 @@ Measured on PS5Killer 2026-11-17 (Cornell dolly, 24 frames,
 | 1024 spp `--device gpu` | 118.8 s | gpu 24 (4.85 s each) | - | - |
 | 1024 spp `--device both --nthreads 16` | 150.4 s | gpu 20 (6.49 s), cpu 4 (37.07 s) | - | - |
 
-`both` does keep both devices busy, but on this machine it is NOT
-faster: the GPU renders a frame ~7.6x faster than all 24 CPU
-threads, and the CPU worker slows the GPU worker (PBRT's `--gpu`
-mode still does scene setup and host work on CPU threads; GPU
-frames went 4.85 s -> 6.49 s even with the CPU worker at 16
-threads), plus the clip waits on the last slow CPU frame. The
-productive way to use both devices is different jobs at once:
-`auto` sends volpath/path frames to the GPU and bdpt/AO renders to
-the CPU, so a GPU clip and a CPU bdpt/AO job can run side by side.
-Use `both` only after measuring it on the real scene.
+The split kept both devices busy but was NOT faster: the GPU renders
+a frame ~7.6x faster than all 24 CPU threads, the CPU worker slowed
+the GPU worker (PBRT's `--gpu` mode still does scene setup and host
+work on CPU threads; GPU frames went 4.85 s -> 6.49 s even with the
+CPU worker at 16 threads), and the clip waited on the last slow CPU
+frame. Mixed-device clips would also mix two noise patterns.
 
 ## Known limits (Phase 1)
 
@@ -1114,7 +1119,7 @@ Use `both` only after measuring it on the real scene.
   Ninja (see above).
 - `render-clip.sh` runs one `pbrt` process per frame (a GPU frame
   spends ~2 s of process/scene setup on CPU per frame at Cornell
-  size). `--device both` splits frames across CPU and GPU but was
-  measured slower than GPU-only on PS5Killer (see Render a clip).
+  size). Clips render on one device; a CPU+GPU frame split was
+  measured slower than GPU-only and removed (see Render a clip).
 - The converter emits no `ColorSpace` directive: PBRT defaults
   apply (sRGB output for PNG).

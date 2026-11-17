@@ -5,16 +5,13 @@
 #   render-clip.sh SCENE.json KEYS.json OUT.mp4 [--fps N] [--spp N]
 #     [--integrator NAME] [--width W] [--height H] [--seed N]
 #     [--nthreads N] [--pbrt PATH] [--allow-large]
-#     [--device auto|gpu|cpu|both] [--frames-dir DIR] [--no-video]
+#     [--device auto|gpu|cpu] [--frames-dir DIR] [--no-video]
 #
 # --device (default auto) is passed to render-frame.sh for every
 # frame: auto = GPU for path/volpath when the binary has --gpu, CPU
-# otherwise. both = opt-in split: a GPU worker and a CPU worker
-# (--nthreads threads) pull frames from one shared queue, so both
-# devices stay busy. both requires a GPU-capable integrator
-# (path/volpath) and a GPU build. GPU and CPU frames differ slightly
-# in noise, so a split clip can flicker; frames.txt in the frames
-# directory records which device rendered each frame.
+# otherwise; gpu fails closed for CPU-only integrators. Every frame
+# of a clip renders on the same device. frames.txt in the frames
+# directory records the device and seconds per frame.
 # --frames-dir keeps the PNG frames (and frames.txt) in DIR instead of
 # a temp dir. --no-video skips the ffmpeg stitch (OUT is not written),
 # for machines without ffmpeg.
@@ -36,7 +33,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
-  sed -n '2,26p' "$0" >&2
+  sed -n '2,23p' "$0" >&2
   exit 2
 }
 
@@ -73,8 +70,8 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-case "$DEVICE" in auto|gpu|cpu|both) ;; *)
-  echo "render-clip.sh: --device must be auto, gpu, cpu, or both (got: $DEVICE)" >&2; exit 2;;
+case "$DEVICE" in auto|gpu|cpu) ;; *)
+  echo "render-clip.sh: --device must be auto, gpu, or cpu (got: $DEVICE)" >&2; exit 2;;
 esac
 [ -f "$SCENE" ] || { echo "render-clip.sh: scene not found: $SCENE" >&2; exit 1; }
 [ -f "$KEYS" ] || { echo "render-clip.sh: keyframes not found: $KEYS" >&2; exit 1; }
@@ -90,7 +87,6 @@ if [ -n "$FRAMES_DIR" ]; then
 else
   FRAMES="$WORK/frames"; mkdir -p "$FRAMES"
 fi
-mkdir -p "$WORK/claim"
 : > "$FRAMES/frames.txt"
 
 # Validate keyframes, resolve resolution/spp, emit per-frame cameras.
@@ -167,62 +163,35 @@ FRAME_ARGS=()
 
 echo "$PLAN" | tail -n +2 > "$WORK/plan.txt"
 
-# A worker walks the plan in order and renders every frame it can
-# claim. Claims are atomic (mkdir succeeds for exactly one worker), so
-# with two workers the faster device simply takes more frames.
-# Appends "frame device seconds" to frames.txt per rendered frame.
-worker() {
-  local dev="$1" frame px py pz lx ly lz t0 t1
-  while read -r frame px py pz lx ly lz; do
-    [ -e "$WORK/failed" ] && return 1
-    mkdir "$WORK/claim/$frame" 2>/dev/null || continue
-    echo "render-clip.sh: frame $frame/$((NFRAMES - 1)) on $dev"
-    t0="$(date +%s.%N)"
-    if ! PBRT_BIN="${PBRT_BIN:-}" bash "$SCRIPT_DIR/render-frame.sh" "$SCENE" \
-        "$FRAMES/frame_$(printf '%04d' "$frame").png" \
-        --seed "$SEED" --nthreads "$NTHREADS" --device "$dev" \
-        --camera-position "$px" "$py" "$pz" \
-        --camera-lookat "$lx" "$ly" "$lz" \
-        "${FRAME_ARGS[@]}"; then
-      echo "render-clip.sh: frame $frame failed on $dev" >&2
-      : > "$WORK/failed"
-      return 1
-    fi
-    t1="$(date +%s.%N)"
-    echo "$frame $dev $(awk -v a="$t0" -v b="$t1" 'BEGIN { printf "%.2f", b - a }')" >> "$FRAMES/frames.txt"
-  done < "$WORK/plan.txt"
-}
+# Resolve the device once (same scene + integrator for every frame), so
+# a whole clip always renders on one device; fails closed here for
+# --device gpu with a CPU-only integrator or a CPU-only binary.
+PROBE_ARGS=(--device "$DEVICE")
+[ -n "$INTEGRATOR" ] && PROBE_ARGS+=(--integrator "$INTEGRATOR")
+[ -n "$PBRT_BIN" ] && PROBE_ARGS+=(--pbrt "$PBRT_BIN")
+CLIP_DEVICE="$(PBRT_BIN="${PBRT_BIN:-}" bash "$SCRIPT_DIR/render-frame.sh" "$SCENE" "$WORK/probe.png" \
+  --resolve-device "${PROBE_ARGS[@]}")" || { echo "render-clip.sh: device check failed" >&2; exit 1; }
+echo "render-clip.sh: rendering $NFRAMES frames on $CLIP_DEVICE (requested $DEVICE)"
 
-if [ "$DEVICE" = both ]; then
-  # Preflight: the GPU worker must be able to render this scene, or
-  # the split would silently become CPU-only (or PBRT would swap in
-  # volpath for a CPU-only integrator).
-  PROBE_ARGS=()
-  [ -n "$INTEGRATOR" ] && PROBE_ARGS+=(--integrator "$INTEGRATOR")
-  [ -n "$PBRT_BIN" ] && PROBE_ARGS+=(--pbrt "$PBRT_BIN")
-  PBRT_BIN="${PBRT_BIN:-}" bash "$SCRIPT_DIR/render-frame.sh" "$SCENE" "$WORK/probe.png" \
-    --device gpu --resolve-device "${PROBE_ARGS[@]}" >/dev/null || {
-    echo "render-clip.sh: --device both needs a GPU build and a path/volpath integrator" >&2; exit 1; }
-  echo "render-clip.sh: splitting $NFRAMES frames across GPU and CPU ($NTHREADS threads)"
-  GPU_EXIT=0; CPU_EXIT=0
-  worker gpu & GPU_PID=$!
-  worker cpu & CPU_PID=$!
-  wait "$GPU_PID" || GPU_EXIT=$?
-  wait "$CPU_PID" || CPU_EXIT=$?
-  if [ "$GPU_EXIT" -ne 0 ] || [ "$CPU_EXIT" -ne 0 ]; then
-    echo "render-clip.sh: split render failed (gpu worker exit $GPU_EXIT, cpu worker exit $CPU_EXIT)" >&2
-    exit 1
-  fi
-else
-  worker "$DEVICE"
-fi
+# Appends "frame device seconds" to frames.txt per rendered frame.
+while read -r frame px py pz lx ly lz; do
+  echo "render-clip.sh: frame $frame/$((NFRAMES - 1)) on $CLIP_DEVICE"
+  t0="$(date +%s.%N)"
+  PBRT_BIN="${PBRT_BIN:-}" bash "$SCRIPT_DIR/render-frame.sh" "$SCENE" \
+    "$FRAMES/frame_$(printf '%04d' "$frame").png" \
+    --seed "$SEED" --nthreads "$NTHREADS" --device "$CLIP_DEVICE" \
+    --camera-position "$px" "$py" "$pz" \
+    --camera-lookat "$lx" "$ly" "$lz" \
+    "${FRAME_ARGS[@]}"
+  t1="$(date +%s.%N)"
+  echo "$frame $CLIP_DEVICE $(awk -v a="$t0" -v b="$t1" 'BEGIN { printf "%.2f", b - a }')" >> "$FRAMES/frames.txt"
+done < "$WORK/plan.txt"
 
 # Fail closed unless every frame exists.
 for ((f = 0; f < NFRAMES; f++)); do
   [ -s "$FRAMES/frame_$(printf '%04d' "$f").png" ] || {
     echo "render-clip.sh: frame $f missing" >&2; exit 1; }
 done
-sort -n -o "$FRAMES/frames.txt" "$FRAMES/frames.txt"
 echo "render-clip.sh: frames by device: $(awk '{ n[$2]++ } END { for (d in n) printf "%s=%d ", d, n[d] }' "$FRAMES/frames.txt")"
 
 if [ "$NO_VIDEO" -eq 1 ]; then
