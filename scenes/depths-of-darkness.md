@@ -93,7 +93,8 @@ renders/depths-of-darkness.mp4`
 - Geno domain-show: Geno draws his blade, blinding light wipes out
   every boss.
 - Golden phase 2 to 3: the black-flame phoenix falls into its own
-  black hole and emerges deranged green.
+  black hole and emerges deranged green. Spec now written:
+  `scenes/golden-void.md` (The Void).
 
 These three exist as generated 10 second 720p clips. Their full
 scene specs have not been written yet.
