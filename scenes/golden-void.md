@@ -91,4 +91,6 @@ swaps that asset with no code change.
 
 ## Open items
 
-- Audio mix: none exists yet. Needs Boss's direction.
+- Audio mix: none exists yet. Boss decision (2026-11-17): the audio
+  is generated after the visuals are done; until then the stitch and
+  the in-game `golden_void.mp4` stay silent.
