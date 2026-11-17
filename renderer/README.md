@@ -820,10 +820,12 @@ an interactive session with Boss present.
 | GPU / driver | NVIDIA GeForce RTX 3090 Ti, 24,564 MiB, driver 621.01 (`nvidia-smi`), detected arch `sm_86` |
 | CUDA | 13.2, `nvcc` V13.2.78 (`nvcc --version`), `CUDA_PATH=C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.2` |
 | OptiX | SDK 9.1.0 (`#define OPTIX_VERSION 90100` in `include\optix.h`), installed at `C:\ProgramData\NVIDIA Corporation\OptiX SDK 9.1.0` |
-| Toolchain | MSVC 14.41.34120 / `cl.exe` 19.41.34123, CMake 3.29.5-msvc4, Ninja (VS-bundled) |
+| Toolchain | MSVC 14.41.34120 / `cl.exe` 19.41.34123, CMake 3.29.5-msvc4, generator `Visual Studio 17 2022` x64 (primary) or VS-bundled Ninja (alternative) |
+| CUDA VS integration | `visual_studio_integration_13.2` (added 2026-11-17; see Prerequisites 4) |
 | Source | fresh clone `C:\Users\PS5Killer\pbrt-gpu\pbrt-v4` at `20e41fd83789f12550e2c31b2047898c9e20e46c`, tree `4760a626084fc72d2e76911a2254d356030b8aab` (matches `pbrt.lock.json`); 12 submodules at the Section 4.4 commits |
-| Build dir | `C:\Users\PS5Killer\pbrt-gpu\pbrt-v4\build-gpu-ninja` (Release) |
-| Binary | `...\build-gpu-ninja\pbrt.exe`, 98,507,776 bytes, banner `pbrt version 4 (built Nov 17 2026 at 01:22:21)` |
+| Build dir (primary) | `C:\Users\PS5Killer\pbrt-gpu\pbrt-v4\build-gpu-vs` (VS generator, Release) |
+| Binary (primary) | `...\build-gpu-vs\Release\pbrt.exe`, 98,992,128 bytes |
+| Build dir (alternative) | `...\pbrt-v4\build-gpu-ninja` (Ninja, Release); binary `...\build-gpu-ninja\pbrt.exe`, 98,507,776 bytes, banner `pbrt version 4 (built Nov 17 2026 at 01:22:21)` |
 
 The `muse-build` hero-frame tree (`C:\Users\muse-build.PS5KILLER\hero-frame`)
 is access-denied from the `ps5killer` account, so the GPU build is a
@@ -853,27 +855,67 @@ separate fresh clone; the CPU build in that tree was not touched.
    converter runs on the PC: `scene_to_pbrt.py` output for
    `cornell.json` is byte-identical to the VM file (`f34736dd...`)
    after CRLF to LF normalization (Python on Windows writes CRLF;
-   PBRT parses both, verified).
+   PBRT parses both, verified). `python3` on this PC is the Microsoft
+   Store stub (it fails); the render scripts fall back to `python`.
+4. CUDA Visual Studio Integration (needed by the VS generator; see
+   below). The CUDA 13.2.1 install had no `%CUDA_PATH%\extras\`.
+   Added 2026-11-17 on Boss's word with the official network
+   installer
+   `https://developer.download.nvidia.com/compute/cuda/13.2.1/network_installers/cuda_13.2.1_windows_network.exe`
+   (no login): 10,344,712 bytes, MD5
+   `6b3cd0b2af03abcd6ced01e8b38dcb1e` (matches NVIDIA's published
+   `docs/sidebar/md5sum.txt`), SHA-256
+   `f2f9dff38a3716c30b91e45d2f2f8a3f3989ac95b8dc9821fa1facaf0ac41633`,
+   Authenticode Valid, `CN=NVIDIA Corporation`. Manifest
+   `requireAdministrator`; Boss approved UAC. Command (only this
+   subpackage, no reboot):
+   `cuda_13.2.1_windows_network.exe -s visual_studio_integration_13.2 -n`.
+   Exit 0, 51 s. Result: `%CUDA_PATH%\extras\visual_studio_integration\MSBuildExtensions\`
+   and `CUDA 13.2.props/.targets/.Version.props/.xml` under
+   `...\VC\v170\BuildCustomizations\`. Toolkit unchanged afterwards
+   (`nvcc` V13.2.78, `version.json` 13.2.1).
 
-#### Generator: Ninja, NOT the Section 4.6 Visual Studio generator
+#### Generator: Visual Studio 17 2022 (primary), Ninja (alternative)
 
-The Section 4.6 VS generator cannot see CUDA on this machine. Its
-configure ran clean but reported `Looking for a CUDA compiler -
-NOTFOUND` / `CUDA not found` with `nvcc` on `PATH`. A minimal
-`project(p LANGUAGES CXX CUDA)` with `-G "Visual Studio 17 2022"`
-gives the exact error `No CUDA toolset found.`
-(`CMakeDetermineCompilerId.cmake:563`). Cause: the CUDA 13.2 install
-lacks the CUDA Visual Studio Integration component (no
-`%CUDA_PATH%\extras\` directory, no `CUDA 13.2.props` under VS
-`BuildCustomizations`). Adding it means modifying the CUDA install,
-which was out of scope; Boss chose the Ninja generator instead.
+Before prerequisite 4, the Section 4.6 VS generator could not see
+CUDA: configure reported `Looking for a CUDA compiler - NOTFOUND`
+with `nvcc` on `PATH`, and a minimal `project(p LANGUAGES CXX CUDA)`
+with `-G "Visual Studio 17 2022"` failed with `No CUDA toolset
+found.` (`CMakeDetermineCompilerId.cmake:563`). Cause: the missing
+CUDA Visual Studio Integration. The Ninja build below was made first
+for that reason. After prerequisite 4 the same minimal probe
+configures clean (`The CUDA compiler identification is NVIDIA
+13.2.78`), and the README's own VS-generator procedure works.
+
+VS-generator configure (`C:\Users\PS5Killer\pbrt-gpu\configure-gpu-vs.cmd`,
+CRLF, cmd.exe redirection per G4-G6; CUDA left on `PATH`, NO Section
+4.5 sanitization; no `vcvarsall` needed):
+
+```batch
+set "PBRT_OPTIX_PATH=C:\ProgramData\NVIDIA Corporation\OptiX SDK 9.1.0"
+"<VS CMake>\cmake.exe" -S C:\Users\PS5Killer\pbrt-gpu\pbrt-v4 -B C:\Users\PS5Killer\pbrt-gpu\pbrt-v4\build-gpu-vs -G "Visual Studio 17 2022" -A x64 "-DPBRT_OPTIX_PATH=C:\ProgramData\NVIDIA Corporation\OptiX SDK 9.1.0"
+```
+
+Findings (`cmake-configure-gpu-vs.log`): `Found CUDA: 13.2.78`,
+`The CUDA compiler identification is NVIDIA 13.2.78`, `Detected CUDA
+Architecture: sm_86`, `Configuring done (44.9s)`; cache
+`CMAKE_GENERATOR:INTERNAL=Visual Studio 17 2022`,
+`PBRT_OPTIX_PATH:PATH=C:/ProgramData/NVIDIA Corporation/OptiX SDK 9.1.0`.
+Same benign CMP0104 dev warnings as below.
+
+VS-generator build (`build-gpu-vs.cmd`: the Section 4.7 command
+against `build-gpu-vs`): exit 0, 2026-11-17 01:38:25 to 01:41:18
+(173 s), zero errors, 196 compiler/linker warnings (benign, e.g.
+`LNK4098`). `--help` shows `--gpu` / `--gpu-device`. Cornell results
+are bit-identical to the Ninja build (see Verification).
+
 `nvcc` 13.2 + MSVC 14.41 was proven first with PBRT's own probe:
 `nvcc -lcuda cmake\checkcuda.cu -ccbin <MSVC cl.exe>` inside
 `vcvarsall x64` built and printed `sm_86` (exit 0).
 
-Configure (`C:\Users\PS5Killer\pbrt-gpu\configure-gpu-ninja.cmd`,
+Ninja configure (alternative; `C:\Users\PS5Killer\pbrt-gpu\configure-gpu-ninja.cmd`,
 CRLF, cmd.exe redirection per gotchas G4-G6; CUDA left on `PATH`, NO
-Section 4.5 sanitization):
+Section 4.5 sanitization; works without the VS integration):
 
 ```batch
 call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvarsall.bat" x64
@@ -893,7 +935,7 @@ Architecture: sm_86`, `Configuring done (27.1s)`. Cache:
 `build.ninja` defines `PBRT_BUILD_GPU_RENDERER` and passes
 `--gpu-architecture=sm_86`. Benign CMake dev warnings: CMP0146
 (FindCUDA) and CMP0104 (empty `CUDA_ARCHITECTURES`; PBRT passes the
-arch flag itself). The earlier VS-generator attempt lives in a
+arch flag itself). The failed pre-integration VS attempt lives in a
 separate `build-gpu\` directory and is unused.
 
 Build (`build-gpu-ninja.cmd`: `vcvarsall x64`, then `cmake --build
@@ -919,6 +961,13 @@ Cornell (repo converter, `cornell.json`: 256x256, 16 spp, halton,
 | CPU path #2 (same binary) | `--nthreads 24` | 0 | `512d720dc64a4773db8e5bdf8d3bd95ae8879431e1cb0b012ca9569a2e8827cb` |
 | GPU, scene integrator `bdpt` | `--gpu` | 0 | `922df689...` (volpath; see below) |
 | GPU, scene integrator `ambientocclusion` | `--gpu` | 0 | `922df689...` (volpath; see below) |
+
+The table is the Ninja binary. The VS-generator binary
+(`build-gpu-vs\Release\pbrt.exe`) was run through the identical
+procedure and produced the identical hashes: GPU path `922df689...`
+twice, CPU path `512d720d...` twice, bdpt/AO on GPU `922df689...`;
+its `pbrt.exe` was listed as a compute process in every `--gpu` run
+and in no CPU run.
 
 - GPU determinism: two identical GPU runs, identical hashes. PASS.
 - GPU vs CPU: hashes differ (expected; the GPU wavefront renderer
@@ -949,14 +998,18 @@ Cornell (repo converter, `cornell.json`: 256x256, 16 spp, halton,
 #### GPU usage
 
 ```
-C:\Users\PS5Killer\pbrt-gpu\pbrt-v4\build-gpu-ninja\pbrt.exe --gpu --seed 0 --outfile <out.png> <scene>.pbrt
+C:\Users\PS5Killer\pbrt-gpu\pbrt-v4\build-gpu-vs\Release\pbrt.exe --gpu --seed 0 --outfile <out.png> <scene>.pbrt
 ```
 
 `--gpu-device <index>` selects a GPU (only device 0 exists). Use
 `path` or `volpath` scenes for GPU renders; any other integrator is
-replaced by volpath with only a warning. Rebuild: re-run
-`build-gpu-ninja.cmd` (incremental). The CPU build in Sections 4-11
-is unchanged and remains valid.
+replaced by volpath with only a warning, so prefer the render
+scripts' `--device` routing (see Render a frame / Render a clip),
+which refuses that case. From Git Bash on the PC:
+`export PBRT_BIN=/c/Users/PS5Killer/pbrt-gpu/pbrt-v4/build-gpu-vs/Release/pbrt.exe`.
+Rebuild: re-run `build-gpu-vs.cmd` (or `build-gpu-ninja.cmd`;
+incremental). The CPU build in Sections 4-11 is unchanged and
+remains valid.
 
 ## Render a frame
 
@@ -979,6 +1032,27 @@ script fails closed on any error and verifies the output file
 exists and is non-empty. Same seed + same settings = byte-identical
 output (verified in Phase 1; see the report).
 
+`--device auto|gpu|cpu` (default `auto`) picks CPU or GPU per frame:
+
+| `--device` | path / volpath | bdpt, ambientocclusion, other |
+| --- | --- | --- |
+| `auto` | GPU if the binary has `--gpu`, else CPU | CPU |
+| `gpu` | GPU (fails if the binary is CPU-only) | FAILS (PBRT would silently render volpath) |
+| `cpu` | CPU | CPU |
+
+On a CPU-only build (the VM), `auto` is always CPU, so existing
+commands behave as before. The script prints the device it used
+(`render-frame.sh: device gpu (integrator path, requested auto)`);
+`--resolve-device` prints only the decision and exits. `--nthreads`
+applies to CPU renders only. Verified on PS5Killer 2026-11-17 with
+the VS-built binary: auto/path and auto/volpath resolve to gpu,
+auto/bdpt and auto/ambientocclusion to cpu; `--device gpu
+--integrator bdpt` exits 1 with the reason; Cornell through the
+script gives the same hashes as direct `pbrt` runs (GPU
+`922df689...` twice, `--device cpu` `512d720d...`), and auto/bdpt
+(`8c63613d...`) and auto/ambientocclusion (`1781ad4a...`) are real
+CPU bdpt/AO renders, not volpath.
+
 ## Render a clip
 
 ```sh
@@ -993,6 +1067,38 @@ increasing; cameras interpolate linearly between them. The clip
 guard refuses >48 frames, >640x360, or >32 spp without
 `--allow-large`.
 
+Devices: `--device auto|gpu|cpu` is passed to `render-frame.sh` for
+every frame (default `auto`). `--device both` (opt-in) runs a GPU
+worker and a CPU worker (`--nthreads` threads) that claim frames
+from one shared queue (atomic per-frame claims; the faster device
+takes more frames). It requires a GPU build and a path/volpath
+integrator and fails closed otherwise. Every clip writes
+`frames.txt` (`frame device seconds`) next to the frames.
+`--frames-dir DIR` keeps the frames; `--no-video` skips the ffmpeg
+stitch (PS5Killer has no ffmpeg; stitch on the VM).
+
+Measured on PS5Killer 2026-11-17 (Cornell dolly, 24 frames,
+256x256, VS-built binary, `--no-video`):
+
+| Run | Wall | Frames by device | CPU % (mean) | GPU % (max) |
+| --- | --- | --- | --- | --- |
+| 256 spp `--device gpu` | 68.2 s | gpu 24 (2.73 s each) | 9 | 91 |
+| 256 spp `--device cpu --nthreads 24` | 187.6 s | cpu 24 (7.71 s each) | 82 | 60 (desktop) |
+| 256 spp `--device both --nthreads 22` | 68.5 s | gpu 16, cpu 8 | 81 | 91 |
+| 1024 spp `--device gpu` | 118.8 s | gpu 24 (4.85 s each) | - | - |
+| 1024 spp `--device both --nthreads 16` | 150.4 s | gpu 20 (6.49 s), cpu 4 (37.07 s) | - | - |
+
+`both` does keep both devices busy, but on this machine it is NOT
+faster: the GPU renders a frame ~7.6x faster than all 24 CPU
+threads, and the CPU worker slows the GPU worker (PBRT's `--gpu`
+mode still does scene setup and host work on CPU threads; GPU
+frames went 4.85 s -> 6.49 s even with the CPU worker at 16
+threads), plus the clip waits on the last slow CPU frame. The
+productive way to use both devices is different jobs at once:
+`auto` sends volpath/path frames to the GPU and bdpt/AO renders to
+the CPU, so a GPU clip and a CPU bdpt/AO job can run side by side.
+Use `both` only after measuring it on the real scene.
+
 ## Known limits (Phase 1)
 
 - Schema: triangle meshes (inline, PLY, loop-subdivided), legacy
@@ -1001,10 +1107,14 @@ guard refuses >48 frames, >640x360, or >32 spp without
   or explicit normals. See `scene-schema.md`.
 - GPU rendering established on PS5Killer (CUDA 13.2 + OptiX 9.1,
   volpath only; see GPU build status in the Windows build section).
-  bdpt and ambientocclusion are CPU-only. The VM renders CPU-only.
+  bdpt and ambientocclusion are CPU-only; `--device auto` routes
+  them there. The VM renders CPU-only.
 - Windows/MSVC CPU build verified 2026-11-16; Windows GPU build
-  verified 2026-11-17 (Ninja generator; see above).
-- `render-clip.sh` renders frames serially, one `pbrt` process per
-  frame. Parallel frame dispatch is a later optimization.
+  verified 2026-11-17 with both the VS 2022 generator (primary) and
+  Ninja (see above).
+- `render-clip.sh` runs one `pbrt` process per frame (a GPU frame
+  spends ~2 s of process/scene setup on CPU per frame at Cornell
+  size). `--device both` splits frames across CPU and GPU but was
+  measured slower than GPU-only on PS5Killer (see Render a clip).
 - The converter emits no `ColorSpace` directive: PBRT defaults
   apply (sRGB output for PNG).

@@ -5,6 +5,19 @@
 #   render-clip.sh SCENE.json KEYS.json OUT.mp4 [--fps N] [--spp N]
 #     [--integrator NAME] [--width W] [--height H] [--seed N]
 #     [--nthreads N] [--pbrt PATH] [--allow-large]
+#     [--device auto|gpu|cpu|both] [--frames-dir DIR] [--no-video]
+#
+# --device (default auto) is passed to render-frame.sh for every
+# frame: auto = GPU for path/volpath when the binary has --gpu, CPU
+# otherwise. both = opt-in split: a GPU worker and a CPU worker
+# (--nthreads threads) pull frames from one shared queue, so both
+# devices stay busy. both requires a GPU-capable integrator
+# (path/volpath) and a GPU build. GPU and CPU frames differ slightly
+# in noise, so a split clip can flicker; frames.txt in the frames
+# directory records which device rendered each frame.
+# --frames-dir keeps the PNG frames (and frames.txt) in DIR instead of
+# a temp dir. --no-video skips the ffmpeg stitch (OUT is not written),
+# for machines without ffmpeg.
 #
 # KEYS.json: {"frames": [{"frame": 0, "position": [x,y,z],
 #                          "lookAt": [x,y,z]}, ...]}
@@ -23,14 +36,24 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
-  sed -n '2,13p' "$0" >&2
+  sed -n '2,26p' "$0" >&2
   exit 2
+}
+
+# python3 on Windows can be the Microsoft Store stub; fall back to python.
+pick_python() {
+  if [ -n "${PYTHON:-}" ]; then echo "$PYTHON"; return; fi
+  for p in python3 python; do
+    if "$p" -c 'import sys' >/dev/null 2>&1; then echo "$p"; return; fi
+  done
+  echo "render-clip.sh: no working python3/python found" >&2; exit 1
 }
 
 [ "$#" -ge 3 ] || usage
 SCENE="$1"; KEYS="$2"; OUT="$3"; shift 3
 FPS="24"; SPP=""; INTEGRATOR=""; WIDTH=""; HEIGHT=""; SEED="0"
 NTHREADS="2"; PBRT_BIN="${PBRT_BIN:-}"; ALLOW_LARGE=0
+DEVICE="auto"; FRAMES_DIR=""; NO_VIDEO=0
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -43,22 +66,37 @@ while [ "$#" -gt 0 ]; do
     --nthreads) NTHREADS="$2"; shift 2;;
     --pbrt) PBRT_BIN="$2"; shift 2;;
     --allow-large) ALLOW_LARGE=1; shift;;
+    --device) DEVICE="$2"; shift 2;;
+    --frames-dir) FRAMES_DIR="$2"; shift 2;;
+    --no-video) NO_VIDEO=1; shift;;
     *) echo "render-clip.sh: unknown option: $1" >&2; usage;;
   esac
 done
 
+case "$DEVICE" in auto|gpu|cpu|both) ;; *)
+  echo "render-clip.sh: --device must be auto, gpu, cpu, or both (got: $DEVICE)" >&2; exit 2;;
+esac
 [ -f "$SCENE" ] || { echo "render-clip.sh: scene not found: $SCENE" >&2; exit 1; }
 [ -f "$KEYS" ] || { echo "render-clip.sh: keyframes not found: $KEYS" >&2; exit 1; }
-command -v ffmpeg >/dev/null || { echo "render-clip.sh: ffmpeg not found" >&2; exit 1; }
+[ "$NO_VIDEO" -eq 1 ] || command -v ffmpeg >/dev/null || {
+  echo "render-clip.sh: ffmpeg not found (use --no-video --frames-dir DIR to render frames only)" >&2; exit 1; }
+PY="$(pick_python)"
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-mkdir -p "$WORK/frames"
+if [ -n "$FRAMES_DIR" ]; then
+  mkdir -p "$FRAMES_DIR"
+  FRAMES="$(cd "$FRAMES_DIR" && pwd)"
+else
+  FRAMES="$WORK/frames"; mkdir -p "$FRAMES"
+fi
+mkdir -p "$WORK/claim"
+: > "$FRAMES/frames.txt"
 
 # Validate keyframes, resolve resolution/spp, emit per-frame cameras.
 # Output: first line "FRAMES n WIDTH w HEIGHT h SPP s", then one
 # "frame px py pz lx ly lz" line per frame.
-PLAN="$(python3 - "$SCENE" "$KEYS" "$SPP" "$WIDTH" "$HEIGHT" <<'EOF'
+PLAN="$("$PY" - "$SCENE" "$KEYS" "$SPP" "$WIDTH" "$HEIGHT" <<'EOF'
 import json, sys
 scene_path, keys_path, spp_o, w_o, h_o = sys.argv[1:6]
 with open(scene_path, encoding="utf-8") as f:
@@ -109,6 +147,7 @@ for frame in range(total):
     print(frame, *pos, *look)
 EOF
 )" || { echo "render-clip.sh: keyframe validation failed" >&2; exit 1; }
+PLAN="$(printf '%s\n' "$PLAN" | tr -d '\r')"
 
 read -r _ NFRAMES _ W _ H _ S <<<"$PLAN"
 if [ "$ALLOW_LARGE" -eq 0 ]; then
@@ -127,18 +166,72 @@ FRAME_ARGS=()
 [ -n "$PBRT_BIN" ] && FRAME_ARGS+=(--pbrt "$PBRT_BIN")
 
 echo "$PLAN" | tail -n +2 > "$WORK/plan.txt"
-while read -r frame px py pz lx ly lz; do
-  echo "render-clip.sh: frame $frame/$((NFRAMES - 1))"
-  PBRT_BIN="${PBRT_BIN:-}" bash "$SCRIPT_DIR/render-frame.sh" "$SCENE" \
-    "$WORK/frames/frame_$(printf '%04d' "$frame").png" \
-    --seed "$SEED" --nthreads "$NTHREADS" \
-    --camera-position "$px" "$py" "$pz" \
-    --camera-lookat "$lx" "$ly" "$lz" \
-    "${FRAME_ARGS[@]}"
-done < "$WORK/plan.txt"
+
+# A worker walks the plan in order and renders every frame it can
+# claim. Claims are atomic (mkdir succeeds for exactly one worker), so
+# with two workers the faster device simply takes more frames.
+# Appends "frame device seconds" to frames.txt per rendered frame.
+worker() {
+  local dev="$1" frame px py pz lx ly lz t0 t1
+  while read -r frame px py pz lx ly lz; do
+    [ -e "$WORK/failed" ] && return 1
+    mkdir "$WORK/claim/$frame" 2>/dev/null || continue
+    echo "render-clip.sh: frame $frame/$((NFRAMES - 1)) on $dev"
+    t0="$(date +%s.%N)"
+    if ! PBRT_BIN="${PBRT_BIN:-}" bash "$SCRIPT_DIR/render-frame.sh" "$SCENE" \
+        "$FRAMES/frame_$(printf '%04d' "$frame").png" \
+        --seed "$SEED" --nthreads "$NTHREADS" --device "$dev" \
+        --camera-position "$px" "$py" "$pz" \
+        --camera-lookat "$lx" "$ly" "$lz" \
+        "${FRAME_ARGS[@]}"; then
+      echo "render-clip.sh: frame $frame failed on $dev" >&2
+      : > "$WORK/failed"
+      return 1
+    fi
+    t1="$(date +%s.%N)"
+    echo "$frame $dev $(awk -v a="$t0" -v b="$t1" 'BEGIN { printf "%.2f", b - a }')" >> "$FRAMES/frames.txt"
+  done < "$WORK/plan.txt"
+}
+
+if [ "$DEVICE" = both ]; then
+  # Preflight: the GPU worker must be able to render this scene, or
+  # the split would silently become CPU-only (or PBRT would swap in
+  # volpath for a CPU-only integrator).
+  PROBE_ARGS=()
+  [ -n "$INTEGRATOR" ] && PROBE_ARGS+=(--integrator "$INTEGRATOR")
+  [ -n "$PBRT_BIN" ] && PROBE_ARGS+=(--pbrt "$PBRT_BIN")
+  PBRT_BIN="${PBRT_BIN:-}" bash "$SCRIPT_DIR/render-frame.sh" "$SCENE" "$WORK/probe.png" \
+    --device gpu --resolve-device "${PROBE_ARGS[@]}" >/dev/null || {
+    echo "render-clip.sh: --device both needs a GPU build and a path/volpath integrator" >&2; exit 1; }
+  echo "render-clip.sh: splitting $NFRAMES frames across GPU and CPU ($NTHREADS threads)"
+  GPU_EXIT=0; CPU_EXIT=0
+  worker gpu & GPU_PID=$!
+  worker cpu & CPU_PID=$!
+  wait "$GPU_PID" || GPU_EXIT=$?
+  wait "$CPU_PID" || CPU_EXIT=$?
+  if [ "$GPU_EXIT" -ne 0 ] || [ "$CPU_EXIT" -ne 0 ]; then
+    echo "render-clip.sh: split render failed (gpu worker exit $GPU_EXIT, cpu worker exit $CPU_EXIT)" >&2
+    exit 1
+  fi
+else
+  worker "$DEVICE"
+fi
+
+# Fail closed unless every frame exists.
+for ((f = 0; f < NFRAMES; f++)); do
+  [ -s "$FRAMES/frame_$(printf '%04d' "$f").png" ] || {
+    echo "render-clip.sh: frame $f missing" >&2; exit 1; }
+done
+sort -n -o "$FRAMES/frames.txt" "$FRAMES/frames.txt"
+echo "render-clip.sh: frames by device: $(awk '{ n[$2]++ } END { for (d in n) printf "%s=%d ", d, n[d] }' "$FRAMES/frames.txt")"
+
+if [ "$NO_VIDEO" -eq 1 ]; then
+  echo "render-clip.sh: --no-video: $NFRAMES frames in $FRAMES (no mp4 written)"
+  exit 0
+fi
 
 mkdir -p "$(dirname "$OUT")"
-ffmpeg -y -v error -framerate "$FPS" -i "$WORK/frames/frame_%04d.png" \
+ffmpeg -y -v error -framerate "$FPS" -i "$FRAMES/frame_%04d.png" \
   -c:v libx264 -crf 18 -pix_fmt yuv420p "$OUT"
 [ -s "$OUT" ] || { echo "render-clip.sh: ffmpeg produced no output at $OUT" >&2; exit 1; }
 echo "render-clip.sh: wrote $OUT ($NFRAMES frames, ${W}x${H}, ${FPS} fps)"
