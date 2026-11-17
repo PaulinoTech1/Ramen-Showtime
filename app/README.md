@@ -25,7 +25,11 @@ lives in git.
   timecode feedback, or type an exact start (seconds or timecode) in
   the inspector. Snap (toggleable) pulls drags and nudges to frame
   boundaries, the playhead, markers, and neighbor clip edges; typed
-  Start values bypass snap exactly. Gaps and overlaps are allowed,
+  Start values bypass snap exactly. A nudge always moves the clip in
+  the nudge direction: a snap target that would pull it back onto the
+  edge it already sits on is ignored in favor of the frame grid.
+  Trim handles keep the grab offset, so an edge moves exactly as far
+  as the pointer travels. Gaps and overlaps are allowed,
   and playback respects gaps (black video, silent audio) instead of
   jumping to the next clip.
 - Trim handles on every clip, split at playhead, Set In / Set Out,
@@ -36,6 +40,12 @@ lives in git.
   playhead at the right source offset, with all audio clips mixed
   through a WebAudio graph honoring per-clip gain, fades, pan,
   mute/solo, and millisecond offset. Live output meters.
+- Video clips' embedded audio is decoded on import and mixed the same
+  way as audio clips, so gain, fades, pan, mute/solo, and the
+  millisecond offset (positive or negative) all apply to it. A video
+  with no decodable audio track still imports; the notice says so,
+  and its audio (if any) plays through the video element without the
+  offset.
 - Real waveforms: imported audio is decoded with `decodeAudioData`
   and drawn as peak waveforms on the clips.
 - Media bin: import MP4/MOV/WebM video and MP3/WAV/OGG audio via the
@@ -97,8 +107,10 @@ the working invocation.)
 ## Known limits
 
 - Undo/redo is not implemented.
-- Video-clip audio honors gain, fades, pan, and mute/solo through the
-  WebAudio graph, but the millisecond offset field only shifts audio
-  clips; it does not shift a video clip's embedded audio.
+- Gain, fade, pan, and offset edits made while playing take effect on
+  the next play or seek (mute and solo re-seek immediately).
+- A video whose audio track the browser cannot decode plays that
+  audio through the video element, where the millisecond offset does
+  not apply (the import notice flags this case).
 - The timeline state lives only in the page. Save with Export project
   JSON; nothing is stored in the browser.

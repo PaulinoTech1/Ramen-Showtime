@@ -292,6 +292,11 @@ main {
   width: 90px;
 }
 
+#insp-start {
+  width: 110px;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
 .field input[type="range"] {
   flex: 1;
   min-width: 90px;

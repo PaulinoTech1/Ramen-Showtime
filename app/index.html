@@ -106,8 +106,9 @@
           </select>
         </div>
         <div class="field">
-          <label class="field-label" for="insp-start">Start (seconds)</label>
-          <input type="number" id="insp-start" step="0.001" min="0">
+          <label class="field-label" for="insp-start">Start (s or TC)</label>
+          <input type="text" id="insp-start" inputmode="decimal" autocomplete="off" spellcheck="false"
+            title="Seconds (1.500) or timecode HH:MM:SS:FF (00:00:01:15)">
           <span id="insp-start-tc" class="readout"></span>
         </div>
         <div class="field button-row">

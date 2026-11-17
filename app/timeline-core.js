@@ -24,7 +24,9 @@
  *   muted          boolean
  *   solo           boolean
  *   offsetMs       number, shifts the clip's audio relative to its
- *                  timeline position (milliseconds, may be negative)
+ *                  timeline position (milliseconds, may be negative);
+ *                  applies to audio clips and to video clips' decoded
+ *                  embedded audio
  *   placeholder    boolean, true when no media is linked
  */
 
@@ -218,12 +220,24 @@
   }
 
   /* Nudge a clip by delta seconds. When snap is on, the result is
-   * snapped with the given snap options; otherwise it moves exactly. */
+   * snapped with the given snap options; otherwise it moves exactly.
+   * A snap result that does not move past the original start in the
+   * nudge direction (e.g. the edge the clip already sits on, or a
+   * playhead parked on it) would undo the nudge, so it is rejected in
+   * favor of the frame grid. */
   function nudgeClip(clip, delta, options) {
     var target = Math.max(0, clip.start + delta);
     if (options && options.snapOn) {
-      target = snapTime(target, options).time;
-      target = Math.max(0, target);
+      var fps = FPS_CHOICES.indexOf(options.fps) >= 0 ? options.fps : 30;
+      var snapped = Math.max(0, snapTime(target, options).time);
+      var progressed = function (t) {
+        return delta > 0 ? t > clip.start + 1e-9 : t < clip.start - 1e-9;
+      };
+      if (!progressed(snapped)) {
+        snapped = Math.max(0, Math.round(target * fps) / fps);
+        if (!progressed(snapped)) { snapped = target; }
+      }
+      target = snapped;
     }
     return setStart(clip, target);
   }
@@ -380,6 +394,36 @@
   function audioSpan(clip) {
     var shift = clip.offsetMs / 1000;
     return { start: clip.start + shift, end: clipEnd(clip) + shift };
+  }
+
+  /* Buffer-playback plan for one clip's audio, starting from timeline
+   * time t0. Kind-agnostic: audio clips and video clips (embedded
+   * audio) are planned the same way, so offsetMs applies to both.
+   * bufferDuration is the decoded audio length; projectEnd clamps the
+   * end. Returns { delay, offset, duration, segStart } in seconds (wait
+   * from t0, position in the buffer, play length, timeline time the
+   * sound starts), or null when nothing is audible from t0. */
+  function audioPlan(clip, t0, bufferDuration, projectEnd) {
+    var span = audioSpan(clip);
+    var s = Math.max(t0, span.start);
+    var e = Math.min(span.end, projectEnd);
+    if (e - s < 0.005) { return null; }
+    var offset = (s - span.start) + clip.in;
+    if (offset >= bufferDuration) { return null; }
+    var duration = Math.min(e - s, bufferDuration - offset);
+    if (duration < 0.005) { return null; }
+    return { delay: Math.max(0, s - t0), offset: offset, duration: duration, segStart: s };
+  }
+
+  /* Clips whose audio plays from a decoded buffer: any audible,
+   * non-placeholder clip for which hasBuffer(clip) is true. That covers
+   * audio clips and video clips whose embedded audio decoded on import.
+   * A video clip without a decoded buffer plays its audio through the
+   * media element instead (where offsetMs cannot apply). */
+  function bufferAudioClips(project, hasBuffer) {
+    return (project.clips || []).filter(function (c) {
+      return !c.placeholder && !!hasBuffer(c) && isAudible(c, project);
+    });
   }
 
   /* ---- EDL ---- */
@@ -552,6 +596,8 @@
     dbToGain: dbToGain,
     isAudible: isAudible,
     audioSpan: audioSpan,
+    audioPlan: audioPlan,
+    bufferAudioClips: bufferAudioClips,
     generateEDL: generateEDL,
     serializeProject: serializeProject,
     parseProject: parseProject,

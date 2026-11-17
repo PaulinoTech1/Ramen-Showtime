@@ -1,4 +1,4 @@
-/* Tests for timeline-core.js. Run: node --test app/tests/ */
+/* Tests for timeline-core.js. Run: node --test app/tests/core.test.js */
 'use strict';
 
 const test = require('node:test');
@@ -156,6 +156,59 @@ test('nudge moves exactly without snap and snaps with snap on', () => {
   });
   assert.equal(snapped.time, undefined);
   assert.equal(snapped.start, 5.05); // snapped to playhead
+});
+
+test('nudge with snap on still moves a clip that abuts a neighbor edge', () => {
+  // Clip at 10 s sits on a neighbor's end edge (10 s). A 1-frame nudge
+  // must not be snapped straight back onto that edge.
+  const c = clip({ start: 10 });
+  const opts = { snapOn: true, fps: 30, playhead: null, markers: [], edges: [10, 20], threshold: 0.2 };
+  const right = core.nudgeClip(c, 1 / 30, opts);
+  assert.ok(Math.abs(right.start - (10 + 1 / 30)) < 1e-9, 'right: ' + right.start);
+  const left = core.nudgeClip(c, -1 / 30, opts);
+  assert.ok(Math.abs(left.start - (10 - 1 / 30)) < 1e-9, 'left: ' + left.start);
+  // Same with the playhead parked on the clip start.
+  const ph = core.nudgeClip(c, 1 / 30, Object.assign({}, opts, { edges: [], playhead: 10 }));
+  assert.ok(ph.start > 10, 'playhead: ' + ph.start);
+  // A snap target ahead in the nudge direction still wins.
+  const ahead = core.nudgeClip(c, 1 / 30, Object.assign({}, opts, { edges: [10.15] }));
+  assert.equal(ahead.start, 10.15);
+});
+
+test('audioPlan applies offsetMs to video clips exactly like audio clips', () => {
+  const audioClip = clip({ kind: 'audio', track: 'A1', start: 0, in: 0, out: 4, sourceDuration: 4, offsetMs: 500 });
+  const videoClip = clip({ kind: 'video', track: 'V1', start: 0, in: 0, out: 4, sourceDuration: 4, offsetMs: 500 });
+  const pa = core.audioPlan(audioClip, 0, 4, 30);
+  const pv = core.audioPlan(videoClip, 0, 4, 30);
+  assert.deepEqual(pv, pa);
+  assert.equal(pv.delay, 0.5); // audio starts 500 ms after the timeline position
+  assert.equal(pv.offset, 0);
+  // Negative offset: audio leads, so from t0 = 0 we start 0.5 s into the buffer.
+  const lead = core.audioPlan(Object.assign({}, videoClip, { offsetMs: -500 }), 0, 4, 30);
+  assert.equal(lead.delay, 0);
+  assert.equal(lead.offset, 0.5);
+  assert.equal(lead.duration, 3.5);
+  // Seeking mid-clip honors in-point plus offset.
+  const mid = core.audioPlan(Object.assign({}, videoClip, { in: 1, out: 4, offsetMs: 250 }), 2, 4, 30);
+  assert.equal(mid.delay, 0);
+  assert.equal(mid.offset, 1 + (2 - 0.25));
+  // Nothing left to play.
+  assert.equal(core.audioPlan(videoClip, 10, 4, 30), null);
+});
+
+test('bufferAudioClips includes video clips with decoded embedded audio', () => {
+  const project = {
+    clips: [
+      clip({ id: 'a', kind: 'audio', track: 'A1' }),
+      clip({ id: 'v-decoded', kind: 'video', track: 'V1' }),
+      clip({ id: 'v-element', kind: 'video', track: 'V1' }),
+      clip({ id: 'v-muted', kind: 'video', track: 'V1', muted: true }),
+      clip({ id: 'p', kind: 'video', track: 'V1', placeholder: true })
+    ]
+  };
+  const decoded = new Set(['a', 'v-decoded', 'v-muted', 'p']);
+  const ids = core.bufferAudioClips(project, (c) => decoded.has(c.id)).map((c) => c.id);
+  assert.deepEqual(ids, ['a', 'v-decoded']);
 });
 
 test('EDL output contains per-clip start, timecode, and duration data', () => {

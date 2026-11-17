@@ -631,11 +631,15 @@
     element.setPointerCapture(e.pointerId);
 
     function timeFromEvent(ev) {
-      return Math.max(0, (ev.clientX - laneRect.left) / state.pxPerSec);
+      return (ev.clientX - laneRect.left) / state.pxPerSec;
     }
+    /* Keep the grab offset: the edge moves by the pointer's travel and
+     * does not jump to where inside the handle the pointer went down. */
+    var grabOffset = timeFromEvent(e) -
+      (side === 'left' ? clip.start : core.clipEnd(clip));
 
     function onMove(ev) {
-      var t = timeFromEvent(ev);
+      var t = Math.max(0, timeFromEvent(ev) - grabOffset);
       if (state.snapOn) {
         t = Math.max(0, core.snapTime(t, snapOptionsFor(clip)).time);
       }
@@ -803,11 +807,25 @@
         var probe = document.createElement('video');
         probe.preload = 'metadata';
         probe.onloadedmetadata = function () {
-          var media = addMedia({
-            name: file.name, kind: 'video', duration: probe.duration || 0,
-            objectURL: url, fileName: file.name, buffer: null, peaks: null
-          });
-          placeImported(media);
+          var duration = probe.duration || 0;
+          var finish = function (buffer) {
+            var media = addMedia({
+              name: file.name, kind: 'video', duration: duration,
+              objectURL: url, fileName: file.name, buffer: buffer, peaks: null
+            });
+            placeImported(media);
+            if (!buffer) {
+              setNotice(el.notice.textContent + ' (No decodable audio track: ' +
+                'the audio offset does not apply to this clip.)');
+            }
+          };
+          /* Decode the embedded audio so it is mixed like an audio clip
+           * (gain, fades, pan, mute/solo, and offsetMs). A file with no
+           * decodable audio falls back to the media element route. */
+          file.arrayBuffer().then(function (buf) {
+            if (!ensureAudioGraph()) { finish(null); return; }
+            audio.ctx.decodeAudioData(buf).then(finish, function () { finish(null); });
+          }).catch(function () { finish(null); });
         };
         probe.onerror = function () {
           setNotice('Could not read video "' + file.name + '".');
@@ -905,24 +923,27 @@
     return core.fadeEnvelope(clip, t - span.start);
   }
 
+  /* Whether a clip's audio is played from a decoded buffer: audio
+   * clips always, video clips when their embedded audio decoded on
+   * import. */
+  function hasDecodedAudio(clip) {
+    var media = clip.mediaId ? state.media[clip.mediaId] : null;
+    return !!(media && media.buffer);
+  }
+
   function scheduleAudioFrom(t0) {
     if (!audio.ctx) { return; }
     var now = audio.ctx.currentTime;
     var end = core.projectDuration(state.project);
-    state.project.clips.forEach(function (clip) {
-      if (clip.kind !== 'audio' || clip.placeholder) { return; }
+    core.bufferAudioClips(state.project, hasDecodedAudio).forEach(function (clip) {
       var media = state.media[clip.mediaId];
-      if (!media || !media.buffer) { return; }
-      if (!core.isAudible(clip, state.project)) { return; }
+      var plan = core.audioPlan(clip, t0, media.buffer.duration, end);
+      if (!plan) { return; }
       var span = core.audioSpan(clip);
-      var s = Math.max(t0, span.start);
-      var e = Math.min(span.end, end);
-      if (e - s < 0.005) { return; }
-      var when = now + Math.max(0, s - t0);
-      var contentOffset = (s - span.start) + clip.in;
-      if (contentOffset >= media.buffer.duration) { return; }
-      var playDur = Math.min(e - s, media.buffer.duration - contentOffset);
-      if (playDur < 0.005) { return; }
+      var s = plan.segStart;
+      var when = now + plan.delay;
+      var contentOffset = plan.offset;
+      var playDur = plan.duration;
 
       var src = audio.ctx.createBufferSource();
       src.buffer = media.buffer;
@@ -998,7 +1019,10 @@
       el.video.pause();
     }
     if (audio.videoGain) {
-      var audible = core.isAudible(clip, state.project);
+      /* Decoded embedded audio is scheduled with the audio clips
+       * (honoring offsetMs); the element route stays silent for it so
+       * it is not heard twice. */
+      var audible = core.isAudible(clip, state.project) && !media.buffer;
       var env = core.fadeEnvelope(clip, state.playhead - clip.start);
       audio.videoGain.gain.value = audible ? core.dbToGain(clip.gainDb) * env : 0;
     }
