@@ -1084,6 +1084,17 @@ frame 0 hashes `922df689...` (the single-frame GPU Cornell hash);
 `--integrator bdpt` -> `cpu=24`; `--device gpu --integrator bdpt`
 -> exit 1 before rendering.
 
+HDR + denoise: `--format exr --film gbuffer --no-video` renders
+GBuffer EXR frames; `bash renderer/denoise-frames.sh FRAMES OUT`
+then runs `imgtool denoise-optix` (albedo/normal-guided) and
+`imgtool convert --aces-filmic` per frame into PNGs for ffmpeg.
+`--skip-existing` (with `--frames-dir`) resumes an interrupted long
+render; each frame is written as `frame_NNNN.partial.<ext>` and
+renamed only after `pbrt` succeeds, so a crash never leaves a
+truncated frame under the final name. Long renders and the camera
+orbit generator: `scenes/hero_frame/README.md` (GPU orbit clip).
+Path-traced remakes of the cutscenes: `REMAKE-PLAN.md`.
+
 Why no CPU+GPU split: a `--device both` split (GPU and CPU workers
 sharing the frame queue) was built and measured on PS5Killer
 2026-11-17, then removed (Cornell dolly, 24 frames, 256x256,

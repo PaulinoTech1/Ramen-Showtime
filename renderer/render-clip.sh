@@ -6,6 +6,14 @@
 #     [--integrator NAME] [--width W] [--height H] [--seed N]
 #     [--nthreads N] [--pbrt PATH] [--allow-large]
 #     [--device auto|gpu|cpu] [--frames-dir DIR] [--no-video]
+#     [--format png|exr] [--film rgb|gbuffer] [--skip-existing]
+#
+# --format exr writes frame_NNNN.exr (HDR; requires --no-video: tone
+# map/denoise them first, e.g. renderer/denoise-frames.sh). --film
+# gbuffer adds albedo/normal channels for the OptiX denoiser (EXR
+# only). --skip-existing keeps frames already present and non-empty
+# in --frames-dir, so an interrupted long render resumes where it
+# stopped; frames.txt is appended to instead of reset.
 #
 # --device (default auto) is passed to render-frame.sh for every
 # frame: auto = GPU for path/volpath when the binary has --gpu, CPU
@@ -33,7 +41,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
-  sed -n '2,23p' "$0" >&2
+  sed -n '2,31p' "$0" >&2
   exit 2
 }
 
@@ -51,6 +59,7 @@ SCENE="$1"; KEYS="$2"; OUT="$3"; shift 3
 FPS="24"; SPP=""; INTEGRATOR=""; WIDTH=""; HEIGHT=""; SEED="0"
 NTHREADS="2"; PBRT_BIN="${PBRT_BIN:-}"; ALLOW_LARGE=0
 DEVICE="auto"; FRAMES_DIR=""; NO_VIDEO=0
+FORMAT="png"; FILM=""; SKIP_EXISTING=0
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -66,9 +75,22 @@ while [ "$#" -gt 0 ]; do
     --device) DEVICE="$2"; shift 2;;
     --frames-dir) FRAMES_DIR="$2"; shift 2;;
     --no-video) NO_VIDEO=1; shift;;
+    --format) FORMAT="$2"; shift 2;;
+    --film) FILM="$2"; shift 2;;
+    --skip-existing) SKIP_EXISTING=1; shift;;
     *) echo "render-clip.sh: unknown option: $1" >&2; usage;;
   esac
 done
+
+case "$FORMAT" in png|exr) ;; *)
+  echo "render-clip.sh: --format must be png or exr (got: $FORMAT)" >&2; exit 2;;
+esac
+if [ "$FORMAT" = exr ] && [ "$NO_VIDEO" -eq 0 ]; then
+  echo "render-clip.sh: --format exr frames cannot be stitched directly; add --no-video and tone map them first" >&2; exit 2
+fi
+if [ "$SKIP_EXISTING" -eq 1 ] && [ -z "$FRAMES_DIR" ]; then
+  echo "render-clip.sh: --skip-existing needs --frames-dir" >&2; exit 2
+fi
 
 case "$DEVICE" in auto|gpu|cpu) ;; *)
   echo "render-clip.sh: --device must be auto, gpu, or cpu (got: $DEVICE)" >&2; exit 2;;
@@ -87,7 +109,8 @@ if [ -n "$FRAMES_DIR" ]; then
 else
   FRAMES="$WORK/frames"; mkdir -p "$FRAMES"
 fi
-: > "$FRAMES/frames.txt"
+[ "$SKIP_EXISTING" -eq 1 ] || : > "$FRAMES/frames.txt"
+touch "$FRAMES/frames.txt"
 
 # Validate keyframes, resolve resolution/spp, emit per-frame cameras.
 # Output: first line "FRAMES n WIDTH w HEIGHT h SPP s", then one
@@ -160,6 +183,8 @@ FRAME_ARGS=()
 [ -n "$WIDTH" ] && FRAME_ARGS+=(--width "$WIDTH")
 [ -n "$HEIGHT" ] && FRAME_ARGS+=(--height "$HEIGHT")
 [ -n "$PBRT_BIN" ] && FRAME_ARGS+=(--pbrt "$PBRT_BIN")
+[ "$FORMAT" = exr ] && FRAME_ARGS+=(--format exr)
+[ -n "$FILM" ] && FRAME_ARGS+=(--film "$FILM")
 
 echo "$PLAN" | tail -n +2 > "$WORK/plan.txt"
 
@@ -173,23 +198,33 @@ CLIP_DEVICE="$(PBRT_BIN="${PBRT_BIN:-}" bash "$SCRIPT_DIR/render-frame.sh" "$SCE
   --resolve-device "${PROBE_ARGS[@]}")" || { echo "render-clip.sh: device check failed" >&2; exit 1; }
 echo "render-clip.sh: rendering $NFRAMES frames on $CLIP_DEVICE (requested $DEVICE)"
 
-# Appends "frame device seconds" to frames.txt per rendered frame.
+# Appends "frame device seconds" to frames.txt per rendered frame. Each
+# frame renders to frame_NNNN.partial.<ext> and is renamed only after
+# pbrt succeeds, so an interrupted run never leaves a truncated frame
+# under the final name (--skip-existing trusts final names only).
 while read -r frame px py pz lx ly lz; do
+  final="$FRAMES/frame_$(printf '%04d' "$frame").$FORMAT"
+  if [ "$SKIP_EXISTING" -eq 1 ] && [ -s "$final" ]; then
+    echo "render-clip.sh: frame $frame/$((NFRAMES - 1)) exists, skipped"
+    continue
+  fi
+  partial="$FRAMES/frame_$(printf '%04d' "$frame").partial.$FORMAT"
+  rm -f "$partial"
   echo "render-clip.sh: frame $frame/$((NFRAMES - 1)) on $CLIP_DEVICE"
   t0="$(date +%s.%N)"
-  PBRT_BIN="${PBRT_BIN:-}" bash "$SCRIPT_DIR/render-frame.sh" "$SCENE" \
-    "$FRAMES/frame_$(printf '%04d' "$frame").png" \
+  PBRT_BIN="${PBRT_BIN:-}" bash "$SCRIPT_DIR/render-frame.sh" "$SCENE" "$partial" \
     --seed "$SEED" --nthreads "$NTHREADS" --device "$CLIP_DEVICE" \
     --camera-position "$px" "$py" "$pz" \
     --camera-lookat "$lx" "$ly" "$lz" \
     "${FRAME_ARGS[@]}"
+  mv -f "$partial" "$final"
   t1="$(date +%s.%N)"
   echo "$frame $CLIP_DEVICE $(awk -v a="$t0" -v b="$t1" 'BEGIN { printf "%.2f", b - a }')" >> "$FRAMES/frames.txt"
 done < "$WORK/plan.txt"
 
 # Fail closed unless every frame exists.
 for ((f = 0; f < NFRAMES; f++)); do
-  [ -s "$FRAMES/frame_$(printf '%04d' "$f").png" ] || {
+  [ -s "$FRAMES/frame_$(printf '%04d' "$f").$FORMAT" ] || {
     echo "render-clip.sh: frame $f missing" >&2; exit 1; }
 done
 echo "render-clip.sh: frames by device: $(awk '{ n[$2]++ } END { for (d in n) printf "%s=%d ", d, n[d] }' "$FRAMES/frames.txt")"

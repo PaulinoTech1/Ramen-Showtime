@@ -160,6 +160,69 @@ run (not required).
 - DOF reads shallow: yes (foreground stool and background soft,
   head/eye sharp).
 
+## GPU orbit clip (2026-11-17)
+
+A 10 s path-traced camera orbit of this scene, rendered on the RTX
+3090 Ti with the GPU build (`renderer/README.md`, GPU build status)
+and denoised with OptiX. Boss's request: a path-traced, GI-denoised
+shot that looks as good as the hardware allows, GPU time no object.
+
+Setup on PS5Killer (all outside the repo):
+
+- Scene: copy of `hero_frame.json` + `hero_frame/` in
+  `C:\Users\PS5Killer\pbrt-gpu\hero-work\` (the scripts write
+  `textures/` next to themselves, and `textures/` is not
+  gitignored, so they never run in the repo).
+- Textures: regenerated with numpy 2.4.6, Pillow 13.0.0, scipy
+  1.17.1 (venv `C:\Users\PS5Killer\pbrt-gpu\venv`). The file hashes
+  do NOT match the table above (the scripts note hashes only
+  reproduce with the same numpy/PIL versions; the original versions
+  were not recorded). Same seeds and code; visually checked in the
+  renders. New hashes: feather_bump `d3adf35b...`, feather_mix
+  `f42dff57...`, flame_emit_A `de08add8...`, flame_emit_B
+  `f72ed952...`, scale_bump `35973e98...`, skin_bump `dbb198d7...`.
+- Camera: `make_orbit_keys.py` (this directory) rotates position AND
+  lookAt about the vertical axis through the eye centroid, so the
+  thin-lens focus on the eye stays exact; one keyframe per frame
+  (true arc), smoothstep ease. Range -15 to +35 deg chosen from a
+  6-angle preview sheet (-30 to +45): -30 is mostly blank wall, +45
+  flattens to front-on; no clipping, lanterns blank, no text.
+
+GPU ladder, 1920x1080, one frame (+10 deg), volpath maxdepth 5,
+GBuffer film, OptiX-denoised, MSE vs the denoised 4096 spp frame:
+
+| spp | Frame wall | PBRT render | Denoised MSE vs 4096 |
+| --- | --- | --- | --- |
+| 256 | 26.90 s | 14.7 s | 0.0000262 |
+| 1024 | 67.43 s | 55.4 s | 0.0000099 |
+| 4096 | 231.51 s | 219.6 s | reference |
+
+(Raw, un-denoised MSE is dominated by fireflies and not meaningful
+here.) At 256 the denoiser smears the feather/scale texture; 1024
+is visually close to 4096 in a 2x crop. Chosen: 4096 spp, because
+GPU time was not a constraint and residual per-frame noise becomes
+temporal flicker in motion. GPU vs CPU: the same scene at 640x360,
+64 spp renders in 0.84 s on the GPU vs 10.47 s on the CPU (ladder
+above).
+
+Job (`C:\Users\PS5Killer\pbrt-gpu\jobs\hero-orbit\run.sh`, runs a
+frozen snapshot of the renderer scripts in `tools/`; resumable by
+re-running it, `--skip-existing` keeps finished frames):
+
+```
+make_orbit_keys.py keys.json --frames 240 --start-deg -15 --end-deg 35
+render-clip.sh hero_frame.json keys.json - --width 1920 --height 1080 \
+  --spp 4096 --seed 0 --device gpu --format exr --film gbuffer \
+  --allow-large --no-video --skip-existing --frames-dir frames-exr
+denoise-frames.sh frames-exr frames-png --skip-existing
+```
+
+Launched 2026-11-17 02:24 EST; GPU at 100%, 7.85 GB VRAM, ~218 s per
+frame, ~15.4 h estimated for 240 frames. Outputs (not in git):
+`frames-exr/` (GBuffer EXR, ~42 MB/frame), `frames-png/` (denoised,
+ACES filmic), `job.log`, `STATUS`. Stitching to mp4 needs ffmpeg
+(absent on the PC).
+
 ## Cost extrapolation for multi-frame work
 
 Measured: 44.4 min per 2560x1440 frame at 1024 spp on this

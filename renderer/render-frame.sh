@@ -6,7 +6,10 @@
 #     [--seed N] [--nthreads N] [--maxdepth N] [--width W] [--height H]
 #     [--format png|exr] [--asset-root DIR]...
 #     [--camera-position X Y Z] [--camera-lookat X Y Z] [--pbrt PATH]
-#     [--device auto|gpu|cpu] [--resolve-device]
+#     [--device auto|gpu|cpu] [--resolve-device] [--film rgb|gbuffer]
+#
+# --film gbuffer writes PBRT's GBufferFilm (EXR only: OUT must end in
+# .exr) with albedo/normal channels for imgtool denoise-optix.
 #
 # --device (default auto): auto renders path/volpath on the GPU when
 # the pbrt binary has --gpu (PBRT's GPU renderer implements volpath
@@ -29,7 +32,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
-  sed -n '2,21p' "$0" >&2
+  sed -n '2,24p' "$0" >&2
   exit 2
 }
 
@@ -50,7 +53,7 @@ pick_python() {
 SCENE="$1"; OUT="$2"; shift 2
 SPP=""; INTEGRATOR=""; SEED="0"; NTHREADS="2"; MAXDEPTH=""
 WIDTH=""; HEIGHT=""; FORMAT=""; CAMPOS=(); CAMLOOK=(); ASSET_ROOTS=()
-PBRT_BIN="${PBRT_BIN:-}"; DEVICE="auto"; RESOLVE_ONLY=0
+PBRT_BIN="${PBRT_BIN:-}"; DEVICE="auto"; RESOLVE_ONLY=0; FILM=""
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -68,6 +71,7 @@ while [ "$#" -gt 0 ]; do
     --pbrt) PBRT_BIN="$2"; shift 2;;
     --device) DEVICE="$2"; shift 2;;
     --resolve-device) RESOLVE_ONLY=1; shift;;
+    --film) FILM="$2"; shift 2;;
     *) echo "render-frame.sh: unknown option: $1" >&2; usage;;
   esac
 done
@@ -97,9 +101,9 @@ trap 'rm -rf "$WORK"' EXIT
 # The copy lives in $WORK, so the converter is told the ORIGINAL
 # scene directory for asset resolution (see --scene-dir below).
 # Prints the effective integrator (the converter's default is "path").
-EFFECTIVE_INTEGRATOR="$("$PY" - "$SCENE" "$WORK/scene.json" "$SPP" "$INTEGRATOR" "$MAXDEPTH" "$WIDTH" "$HEIGHT" "$FORMAT" <<'EOF'
+EFFECTIVE_INTEGRATOR="$("$PY" - "$SCENE" "$WORK/scene.json" "$SPP" "$INTEGRATOR" "$MAXDEPTH" "$WIDTH" "$HEIGHT" "$FORMAT" "$FILM" <<'EOF'
 import json, sys
-src, dst, spp, integ, maxd, w, h, fmt = sys.argv[1:9]
+src, dst, spp, integ, maxd, w, h, fmt, film = sys.argv[1:10]
 with open(src, encoding="utf-8") as f:
     scene = json.load(f)
 render = scene.setdefault("render", {})
@@ -109,6 +113,7 @@ if maxd: render["maxdepth"] = int(maxd)
 if w: render["width"] = int(w)
 if h: render["height"] = int(h)
 if fmt: render["format"] = fmt
+if film: render["film"] = film
 with open(dst, "w", encoding="utf-8") as f:
     json.dump(scene, f)
 print(render.get("integrator", "path"))

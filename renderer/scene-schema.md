@@ -378,24 +378,38 @@ EXR output was verified with the pinned CPU build: a render with
 `format: "exr"` produces a valid OpenEXR file (magic bytes `76 2f
 31 01`, readable by `imgtool info`).
 
+`film`: `"rgb"` (default; output unchanged) or `"gbuffer"`.
+`gbuffer` emits PBRT's GBufferFilm, which writes the beauty image
+plus auxiliary channels (`Albedo.*`, `N.*`, `Ns.*`, `P.*`,
+`Variance.*`, `RelativeVariance.*`, `u`/`v`, `dzdx`/`dzdy`) for the
+OptiX denoiser. It writes EXR only: the converter fails closed when
+`film` is `"gbuffer"` and the output image does not end in `.exr`.
+`render-frame.sh --film` overrides it. Verified 2026-11-17 on the
+GPU build: the hero scene renders with `--gpu` to a GBuffer EXR with
+all channels above, 0 infinite, 0 NaN.
+
 `render-clip.sh` overrides the camera per frame from a keyframe
-file; all other fields come from the scene file. Clips are an mp4
-pipeline over PNG frames, so a scene with `format: "exr"` fails
-closed under `render-clip.sh` (the per-frame PNG filenames do not
-match the EXR format).
+file; all other fields come from the scene file. By default clips
+are an mp4 pipeline over PNG frames. `render-clip.sh --format exr
+--no-video` renders EXR frames instead (optionally `--film
+gbuffer`); stitching then needs a tone-mapping step first
+(`denoise-frames.sh`).
 
-## Denoiser: none in this build
+Asset and output paths are emitted with forward slashes: PBRT reads
+a backslash inside a quoted string as an escape, so a native
+Windows path (`C:\Users\...`) broke parsing (`unexpected escaped
+character "U"`). On POSIX the paths are unchanged.
 
-There is no denoiser passthrough, because there is no denoiser to
-pass through to. The full `pbrt --help` output of the pinned CPU
-binary lists no denoise option, and no denoiser exists in the CPU
-render path. The only denoiser in the PBRT source is
-`imgtool denoise-optix` (NVIDIA OptiX), which is compiled only
-under `PBRT_BUILD_GPU_RENDERER`; the CPU build here does not
-define it, and the built `imgtool` reports `denoise-optix` as an
-unknown command. Denoising would need a GPU build of PBRT plus an
-OptiX-capable GPU, or an external tool; neither is wired into the
-render scripts.
+## Denoiser: OptiX on the GPU build only
+
+The CPU build has no denoiser. The only denoiser in the PBRT source
+is `imgtool denoise-optix` (NVIDIA OptiX), compiled only under
+`PBRT_BUILD_GPU_RENDERER`; the CPU build's `imgtool` reports it as
+an unknown command. The PS5Killer GPU build has it (verified
+2026-11-17), and `denoise-frames.sh` wires it in: render EXR frames
+with `--film gbuffer` (albedo + normal guide the denoiser), then
+`denoise-frames.sh FRAMES_DIR OUT_DIR` denoises each frame and tone
+maps it with `imgtool convert --aces-filmic` to PNG.
 
 ## What is NOT in the schema
 
