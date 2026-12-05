@@ -398,7 +398,7 @@ def render_shot_clip(
         partial_raw = frames_dir / f"frame_{f_idx:04d}.partial.{ext}"
 
         subprocess.run(
-            [sys.executable, converter, str(scene_json), str(pbrt_file), "--output-image", str(partial_raw)],
+            [sys.executable, converter, str(scene_json), str(pbrt_file), "--output-image", str(partial_raw), "--asset-root", str(cfg.renderer_dir / "scenes" / "hero_frame" / "parts")],
             check=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -462,3 +462,50 @@ def render_shot_clip(
         "total_frames": total_frames,
         "qc": qc,
     }
+
+
+def render_single_lookdev_frame(
+    cfg: StudioConfig,
+    shot: Dict[str, Any],
+    frame_index: int,
+    output_png: Path,
+    spp: int = 32,
+) -> Dict[str, Any]:
+    """Render one exact scrubbed frame for A/B look-dev (PBRT GPU/CPU if available, else 3D software previz PNG)."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise RuntimeError("ffmpeg not found on PATH")
+
+    work_dir = cfg.jobs_dir / f"lookdev_{shot.get('id', 'shot')}"
+    compiled = compile_shot_sequence(cfg, shot, work_dir / "scenes", width=640, height=360, spp=spp, film="rgb")
+    clamped_idx = max(0, min(compiled["total_frames"] - 1, int(frame_index)))
+    scene_json = work_dir / "scenes" / f"frame_{clamped_idx:04d}.json"
+    output_png.parent.mkdir(parents=True, exist_ok=True)
+
+    tc = probe_toolchain(cfg)
+    pbrt_bin = tc["pbrt"]["path"]
+    if pbrt_bin:
+        use_gpu = bool(tc["pbrt"]["gpu_support"] and tc["gpu"]["available"])
+        pbrt_file = work_dir / f"lookdev_{clamped_idx:04d}.pbrt"
+        partial = output_png.with_suffix(".partial.png")
+        parts_root = cfg.renderer_dir / "scenes" / "hero_frame" / "parts"
+        cmd = [sys.executable, str(cfg.renderer_dir / "scene_to_pbrt.py"), str(scene_json), str(pbrt_file), "--output-image", str(partial)]
+        if parts_root.is_dir():
+            cmd.extend(["--asset-root", str(parts_root)])
+        subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        pbrt_cmd = [pbrt_bin, "--seed", str(clamped_idx), "--spp", str(int(spp))]
+        if use_gpu:
+            pbrt_cmd.append("--gpu")
+        pbrt_cmd.extend(["--outfile", str(partial), str(pbrt_file)])
+        subprocess.run(pbrt_cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        partial.replace(output_png)
+        return {"frame": clamped_idx, "backend": "pbrt_gpu" if use_gpu else "pbrt_cpu", "file_name": output_png.name, "spp": spp}
+
+    # Software 3D previz PNG fallback (works immediately without local PBRT)
+    rig = LIGHTING_RIGS.get(shot.get("lighting_rig", ""), LIGHTING_RIGS["chiaroscuro_ramen_shop"])
+    scene_data = json.loads(scene_json.read_text(encoding="utf-8"))
+    ppm_bytes = _render_previz_frame_ppm(scene_data, rig["bg_rgb"], 640, 360)
+    tmp_ppm = work_dir / f"lookdev_{clamped_idx:04d}.ppm"
+    tmp_ppm.write_bytes(ppm_bytes)
+    subprocess.run([ffmpeg, "-y", "-v", "error", "-i", str(tmp_ppm), str(output_png)], check=True)
+    return {"frame": clamped_idx, "backend": "previz_3d", "file_name": output_png.name, "spp": 1}

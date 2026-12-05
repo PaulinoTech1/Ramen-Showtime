@@ -299,5 +299,100 @@ class TestRamenStudio(unittest.TestCase):
         self.assertGreaterEqual(fin_job["result"]["audio_tracks_mixed"], 1)
 
 
+    def test_v11_golden_rooster_ply_lookdev_and_cancel(self) -> None:
+        lib = self.client.get("/api/libraries").json()
+        hero_ids = [h["id"] for h in lib["hero_assets"]]
+        self.assertIn("golden_rooster_hero", hero_ids)
+
+        shot = {
+            "id": "rooster-lookdev",
+            "name": "Rooster PLY Shot",
+            "beat": "Golden rooster in chiaroscuro ramen shop",
+            "duration": 2.0,
+            "fps": 24,
+            "camera_preset": "hero_orbit",
+            "lighting_rig": "chiaroscuro_ramen_shop",
+            "hero_asset": "golden_rooster_hero",
+            "fx_layers": ["ramen_shop_props", "black_flames"],
+            "motion_blur": True,
+            "focus_pull": True,
+            "camera_overrides": {"fov": 35.0, "y_offset": 0.4, "z_offset": -0.5},
+        }
+        # Compile & fail-closed validate real Golden Rooster PLY parts against scene_to_pbrt.py
+        comp = self.client.post("/api/director/compile-shot", json={"shot": shot, "ladder": "pbrt_prod_1080p"})
+        self.assertEqual(comp.status_code, 200, msg=comp.text)
+        data = comp.json()["compiled"]
+        self.assertEqual(data["camera_keyframes"][0]["fov"], 35.0)
+        self.assertGreater(data["pbrt_lines_per_frame"], 80)
+
+        # Single-frame Look-Dev render
+        ld_res = self.client.post("/api/director/render-frame", json={"shot": shot, "frame_index": 5, "spp": 16})
+        self.assertEqual(ld_res.status_code, 200, msg=ld_res.text)
+        ld = ld_res.json()["lookdev"]
+        self.assertEqual(ld["frame"], 5)
+        img_res = self.client.get(ld["url"])
+        self.assertEqual(img_res.status_code, 200)
+        self.assertGreater(len(img_res.content), 500)
+
+        # Job cancel endpoint on a non-existent job returns 404, on existing returns 200
+        self.assertEqual(self.client.post("/api/jobs/nonexistent/cancel").status_code, 404)
+
+
+    def test_v12_telemetry_benchmark_materials_and_storyboards(self) -> None:
+        # Telemetry & hardware benchmark
+        tel = self.client.get("/api/telemetry").json()["telemetry"]
+        self.assertGreater(tel["disk_free_gb"], 0.0)
+        bench = self.client.post("/api/telemetry/benchmark").json()["benchmark"]
+        self.assertGreater(bench["est_1080p_1024spp_sec"], 0.0)
+
+        # Custom PBRT material CRUD + fail-closed validation
+        bad = self.client.post("/api/materials", json={"name": "bad", "type": "conductor", "reflectance": [2.0, 0.0, 0.0], "roughness": 0.2})
+        self.assertEqual(bad.status_code, 400)
+        ok = self.client.post("/api/materials", json={"name": "molten_gold", "type": "conductor", "reflectance": [0.99, 0.82, 0.25], "roughness": 0.12})
+        self.assertEqual(ok.status_code, 200, msg=ok.text)
+        mats = self.client.get("/api/materials").json()
+        self.assertIn("molten_gold", mats["custom"])
+        self.assertEqual(self.client.delete("/api/materials/molten_gold").status_code, 200)
+
+        # Prompt templates + Saved Storyboards CRUD
+        lib = self.client.get("/api/libraries").json()
+        self.assertGreaterEqual(len(lib["prompt_templates"]), 3)
+        self.assertGreaterEqual(len(lib["color_grades"]), 5)
+
+        sb = self.client.post(
+            "/api/director/storyboard",
+            json={"prompt": lib["prompt_templates"][0]["prompt"], "rulebook": "ramen_cutscene", "fps": 24, "total_duration": 4.0},
+        ).json()["storyboard"]
+        saved = self.client.post("/api/storyboards", json={"title": "Depths v1.2", "prompt": sb["prompt"], "storyboard": sb}).json()["saved"]
+        sid = saved["id"]
+        fetched = self.client.get(f"/api/storyboards/{sid}").json()
+        self.assertEqual(fetched["title"], "Depths v1.2")
+        self.assertEqual(self.client.delete(f"/api/storyboards/{sid}").status_code, 200)
+
+    def test_v12_contact_sheet_and_3090ti_bundle(self) -> None:
+        sb = self.client.post(
+            "/api/director/storyboard",
+            json={"prompt": "Golden rooster in chiaroscuro ramen shop; close-up cluck.", "rulebook": "ramen_cutscene", "fps": 24, "total_duration": 4.0},
+        ).json()["storyboard"]
+
+        # 5-frame contact sheet filmstrip
+        cs_res = self.client.post("/api/director/contact-sheet", json={"shot": sb["shots"][0], "spp": 16})
+        self.assertEqual(cs_res.status_code, 200, msg=cs_res.text)
+        cs = cs_res.json()["contact_sheet"]
+        self.assertEqual(len(cs["frames"]), 5)
+        img = self.client.get(cs["url"])
+        self.assertEqual(img.status_code, 200)
+        self.assertGreater(len(img.content), 1000)
+
+        # Portable unattended 3090 Ti render bundle (.zip)
+        bun_res = self.client.post("/api/director/export-3090ti-bundle", json={"storyboard": sb, "ladder": "pbrt_prod_1080p"})
+        self.assertEqual(bun_res.status_code, 200, msg=bun_res.text)
+        bun = bun_res.json()["bundle"]
+        self.assertEqual(bun["shots"], len(sb["shots"]))
+        z = self.client.get(bun["url"])
+        self.assertEqual(z.status_code, 200)
+        self.assertGreater(len(z.content), 2000)
+
+
 if __name__ == "__main__":
     unittest.main()

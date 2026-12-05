@@ -921,3 +921,35 @@ main {
   line-height: 1.6;
   color: #d7d9de;
 }
+
+.previz-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 12px;
+  align-items: start;
+  margin: 10px 0;
+}
+
+.lookdev-box {
+  background: #101114;
+  border: 1px dashed #555863;
+  border-radius: 4px;
+  padding: 8px;
+  min-height: 220px;
+}
+
+#previz-lookdev-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 8px;
+  border: 1px solid #7ab3ff;
+}
+
+.material-builder {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 8px;
+}

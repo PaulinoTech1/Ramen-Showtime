@@ -289,6 +289,8 @@
     var b = bridge();
     var presetSel = $('render-preset');
     var preset = presetSel ? presetSel.value : 'master_1080p';
+    var gradeSel = $('render-grade');
+    var grade = gradeSel ? gradeSel.value : 'none';
     b.setNotice('Syncing project & queuing FFmpeg render (' + preset + ')...');
     ensureServerProject()
       .then(function (proj) {
@@ -298,7 +300,7 @@
         return apiFetch('/api/projects/' + encodeURIComponent(proj.id) + '/render', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ preset: preset })
+          body: JSON.stringify({ preset: preset, grade: grade })
         });
       })
       .then(function (res) {
@@ -357,7 +359,17 @@
       var statusTag = '[' + String(job.status || '').toUpperCase() + ' ' + pct + '%]';
       var line = document.createElement('div');
       line.className = 'studio-job-head';
-      line.textContent = statusTag + ' ' + job.kind + ' — ' + (job.message || '');
+      line.textContent = statusTag + ' ' + job.kind + ' — ' + (job.message || '') + ' ';
+      if (job.status === 'queued' || job.status === 'running') {
+        var cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.textContent = 'Cancel';
+        cancelBtn.addEventListener('click', function () {
+          apiFetch('/api/jobs/' + encodeURIComponent(job.id) + '/cancel', { method: 'POST' })
+            .then(function (r) { upsertJobRow(r.job); });
+        });
+        line.appendChild(cancelBtn);
+      }
       li.appendChild(line);
 
       if (job.error) {
