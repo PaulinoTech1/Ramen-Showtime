@@ -69,9 +69,9 @@ INTEGRATORS = {
 MAXDEPTH_INTEGRATORS = INTEGRATORS - {"ambientocclusion", "function"}
 
 TOP_KEYS = {"name", "camera", "materials", "meshes", "lights", "render",
-            "textures", "media"}
+            "textures", "media", "instances"}
 CAMERA_KEYS = {"position", "lookAt", "up", "fov", "type", "lensradius",
-               "focaldistance", "medium"}
+               "focaldistance", "medium", "shutteropen", "shutterclose"}
 CAMERA_TYPES = {"perspective", "thinlens"}
 # Legacy (untyped) material keys. The 3-rule mapping below applies
 # only when a material has no "type" key.
@@ -95,10 +95,10 @@ TYPED_MATERIAL_KEYS = {
 }
 MESH_KINDS = {"trianglemesh", "ply", "loopsubdiv"}
 MESH_KEYS_TRIANGLE = {"name", "material", "kind", "positions", "indices",
-                      "uv", "medium"}
-MESH_KEYS_PLY = {"name", "material", "kind", "file", "medium"}
+                      "uv", "medium", "transform", "transformStart", "transformEnd"}
+MESH_KEYS_PLY = {"name", "material", "kind", "file", "medium", "transform", "transformStart", "transformEnd"}
 MESH_KEYS_LOOP = {"name", "material", "kind", "positions", "indices",
-                  "levels", "medium"}
+                  "levels", "medium", "transform", "transformStart", "transformEnd"}
 LIGHT_KEYS = {"type", "position", "color", "scale", "mesh", "file",
               "twosided"}
 RENDER_KEYS = {"width", "height", "spp", "integrator", "maxdepth",
@@ -190,6 +190,58 @@ def check_vec2(value, where):
         if not math.isfinite(c):
             fail(f"{where}[{i}]: number must be finite")
     return [float(c) for c in value]
+
+
+
+TRANSFORM_KEYS = {"translate", "rotate", "scale"}
+INSTANCE_KEYS = {"name", "mesh", "transform", "transformStart", "transformEnd", "material"}
+
+
+def parse_transform(tf, where):
+    """Validate a transform dict {translate?, rotate?, scale?} -> list of PBRT lines."""
+    if not isinstance(tf, dict):
+        fail(f"{where}: expected a transform object")
+    check_keys(tf, TRANSFORM_KEYS, where)
+    out = []
+    if "translate" in tf:
+        t = check_vec3(tf["translate"], f"{where}.translate")
+        out.append(f"Translate {fmt(t)}")
+    if "rotate" in tf:
+        rot = tf["rotate"]
+        # Accept [deg, ax, ay, az] or list of [deg, ax, ay, az]
+        if isinstance(rot, list) and len(rot) == 4 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in rot):
+            rots = [rot]
+        elif isinstance(rot, list) and rot and all(isinstance(r, list) and len(r) == 4 for r in rot):
+            rots = rot
+        else:
+            fail(f"{where}.rotate: expected [deg, ax, ay, az] or list of them")
+        for idx, r in enumerate(rots):
+            vals = [check_scalar(r[k], f"{where}.rotate[{idx}][{k}]") for k in range(4)]
+            if vals[1] == 0.0 and vals[2] == 0.0 and vals[3] == 0.0:
+                fail(f"{where}.rotate[{idx}]: rotation axis must be nonzero")
+            out.append(f"Rotate {fmt(vals)}")
+    if "scale" in tf:
+        s = check_vec3(tf["scale"], f"{where}.scale")
+        out.append(f"Scale {fmt(s)}")
+    return out
+
+
+def build_transform_lines(obj, where):
+    """Build static or ActiveTransform motion-blur lines for a mesh or instance."""
+    has_static = "transform" in obj
+    has_start = "transformStart" in obj
+    has_end = "transformEnd" in obj
+    if has_start != has_end:
+        fail(f"{where}: transformStart and transformEnd must be provided together")
+    if has_static and has_start:
+        fail(f"{where}: specify either transform or transformStart/transformEnd, not both")
+    if has_static:
+        return parse_transform(obj["transform"], f"{where}.transform")
+    if has_start:
+        s_lines = parse_transform(obj["transformStart"], f"{where}.transformStart")
+        e_lines = parse_transform(obj["transformEnd"], f"{where}.transformEnd")
+        return ["ActiveTransform StartTime", *s_lines, "ActiveTransform EndTime", *e_lines, "ActiveTransform All"]
+    return []
 
 
 def check_scalar(value, where, lo=None, hi=None, integer=False):
@@ -587,9 +639,18 @@ def validate_camera(cam, where="camera"):
     medium = cam.get("medium")
     if medium is not None:
         check_pbrt_string(medium, f"{where}.medium")
+    shutteropen = None
+    shutterclose = None
+    if "shutteropen" in cam:
+        shutteropen = check_scalar(cam["shutteropen"], f"{where}.shutteropen", 0.0, None)
+    if "shutterclose" in cam:
+        shutterclose = check_scalar(cam["shutterclose"], f"{where}.shutterclose", 0.0, None)
+    if shutteropen is not None and shutterclose is not None and shutterclose < shutteropen:
+        fail(f"{where}: shutterclose ({shutterclose}) must be >= shutteropen ({shutteropen})")
     return {"position": pos, "lookAt": look, "up": up, "fov": fov,
             "type": ctype, "lensradius": lensradius,
-            "focaldistance": focaldistance, "medium": medium}
+            "focaldistance": focaldistance, "medium": medium,
+            "shutteropen": shutteropen, "shutterclose": shutterclose}
 
 
 def mapping_fragments(tex, where, is_2d):
@@ -1046,6 +1107,10 @@ def convert(scene, out_image, cam_pos=None, cam_look=None,
         recheck["focaldistance"] = cam["focaldistance"]
     if cam["medium"] is not None:
         recheck["medium"] = cam["medium"]
+    if cam["shutteropen"] is not None:
+        recheck["shutteropen"] = cam["shutteropen"]
+    if cam["shutterclose"] is not None:
+        recheck["shutterclose"] = cam["shutterclose"]
     cam = validate_camera(recheck, "camera (with overrides)")
 
     scene_dir = os.path.abspath(scene_dir)
@@ -1161,7 +1226,8 @@ def convert(scene, out_image, cam_pos=None, cam_look=None,
                 shape = (f'Shape "loopsubdiv" "integer levels" [{levels}] '
                          f'"point3 P" [{fmt(flat)}] "integer indices" '
                          f"[{' '.join(str(i) for i in indices)}]")
-        mesh_blocks[mname] = (mesh["material"], shape, medium)
+        tf_lines = build_transform_lines(mesh, where)
+        mesh_blocks[mname] = (mesh["material"], shape, medium, tf_lines)
 
     lights = scene.get("lights", [])
     if not isinstance(lights, list):
@@ -1290,6 +1356,10 @@ def convert(scene, out_image, cam_pos=None, cam_look=None,
     if cam["focaldistance"] is not None:
         camera_line += (f' "float focaldistance" '
                         f'[{cam["focaldistance"]!r}]')
+    if cam["shutteropen"] is not None:
+        camera_line += f' "float shutteropen" [{cam["shutteropen"]!r}]'
+    if cam["shutterclose"] is not None:
+        camera_line += f' "float shutterclose" [{cam["shutterclose"]!r}]' 
     lines.append(camera_line)
     lines.append("WorldBegin")
     # NOTE: no MediumInterface reset is emitted here. WorldBegin
@@ -1308,10 +1378,38 @@ def convert(scene, out_image, cam_pos=None, cam_look=None,
         lines.append(f'LightSource "point" "rgb I" [{fmt(color)}] '
                      f'"float scale" [{scale!r}]')
         lines.append("AttributeEnd")
+    instances = scene.get("instances", [])
+    if not isinstance(instances, list):
+        fail("instances: expected a list")
+    instanced_meshes = set()
+    parsed_instances = []
+    for i, inst in enumerate(instances):
+        where = f"instances[{i}]"
+        if not isinstance(inst, dict):
+            fail(f"{where}: expected an object")
+        check_keys(inst, INSTANCE_KEYS, where)
+        for req in ("name", "mesh"):
+            if req not in inst:
+                fail(f"{where}: missing required key {req!r}")
+        if inst["mesh"] not in mesh_blocks:
+            fail(f"{where}.mesh: unknown mesh {inst['mesh']!r}")
+        inst_mat = inst.get("material")
+        if inst_mat is not None and inst_mat not in directives:
+            fail(f"{where}.material: unknown material {inst_mat!r}")
+        inst_tf = build_transform_lines(inst, where)
+        instanced_meshes.add(inst["mesh"])
+        parsed_instances.append((inst["mesh"], inst_mat, inst_tf))
+
     for mesh in meshes:
         mname = mesh["name"]
-        material, shape, medium = mesh_blocks[mname]
+        material, shape, medium, tf_lines = mesh_blocks[mname]
+        if mname in instanced_meshes:
+            lines.append(f'ObjectBegin "{mname}"')
+            lines.append(directives[material])
+            lines.append(shape)
+            lines.append("ObjectEnd")
         lines.append("AttributeBegin")
+        lines.extend(tf_lines)
         if medium is not None:
             lines.append(f'MediumInterface "{medium[0]}" "{medium[1]}"')
         if mname in area_lights:
@@ -1328,6 +1426,14 @@ def convert(scene, out_image, cam_pos=None, cam_look=None,
         lines.append(directives[material])
         lines.append(shape)
         lines.append("AttributeEnd")
+
+    for target_mesh, inst_mat, inst_tf in parsed_instances:
+        lines.append("AttributeBegin")
+        lines.extend(inst_tf)
+        if inst_mat is not None:
+            lines.append(directives[inst_mat])
+        lines.append(f'ObjectInstance "{target_mesh}"')
+        lines.append("AttributeEnd")
     # PBRT-v4 has no WorldEnd directive: the world ends at end of file.
     # (WorldEnd is only swallowed in the formatter's parse mode.)
     lines.append("")
@@ -1338,7 +1444,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Convert a Ramen-Showtime scene JSON to PBRT-v4.")
     parser.add_argument("scene", help="input scene JSON")
-    parser.add_argument("output", help="output .pbrt file")
+    parser.add_argument("output", nargs="?", default=None, help="output .pbrt file (optional with --validate-only)")
+    parser.add_argument("--validate-only", action="store_true", help="validate scene JSON without writing .pbrt")
     parser.add_argument("--output-image", default="out.png",
                         help="image filename baked into the Film directive")
     parser.add_argument("--camera-position", nargs=3, type=float,
@@ -1385,6 +1492,11 @@ def main(argv=None):
         print(f"scene_to_pbrt: invalid scene: {e}", file=sys.stderr)
         return 2
 
+    if args.validate_only:
+        return 0
+    if not args.output:
+        print("scene_to_pbrt: output path required unless --validate-only is set", file=sys.stderr)
+        return 2
     try:
         with open(args.output, "w", encoding="utf-8") as f:
             f.write(text)

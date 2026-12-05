@@ -8,3 +8,8 @@ tmp/
 # in-tree, keep the build dir and generated .pbrt files untracked.
 build/
 *.pbrt
+
+# Ramen Showtime Studio runtime data
+studio_data/
+__pycache__/
+*.pyc

@@ -1,0 +1,526 @@
+/* Ramen Showtime Studio — Prompt Director, 3D Previz Viewport & Asset Library UI (Phases 3-8).
+ *
+ * Classic script, zero build, zero CDN dependencies. Safe to load under Node.
+ * Accessibility: never relies on red-vs-green hue alone; uses explicit text
+ * labels and border styles.
+ */
+
+(function () {
+  'use strict';
+
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    return;
+  }
+
+  var state = {
+    libraries: null,
+    storyboard: null,
+    activePreview: null,
+    previewFrame: 0,
+    previewPlaying: false,
+    previewRaf: 0
+  };
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function apiFetch(path, options) {
+    return fetch(path, options || {}).then(function (res) {
+      return res.json().then(function (body) {
+        if (!res.ok) {
+          throw new Error((body && body.detail) || ('HTTP ' + res.status));
+        }
+        return body;
+      });
+    });
+  }
+
+  function setStatus(msg) {
+    var b = window.RamenAppBridge;
+    if (b && b.setNotice) { b.setNotice(msg); }
+    var el = $('director-status');
+    if (el) { el.textContent = msg; }
+  }
+
+  /* ---- Tab switcher ---- */
+
+  function switchTab(tabId) {
+    var btns = document.querySelectorAll('.studio-tab-btn');
+    btns.forEach(function (btn) {
+      var active = btn.getAttribute('data-tab') === tabId;
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    var panes = document.querySelectorAll('.studio-tab-pane');
+    panes.forEach(function (pane) {
+      pane.hidden = pane.getAttribute('data-pane') !== tabId;
+    });
+    if (tabId === 'previz' && state.activePreview) {
+      drawPreviewFrame(state.previewFrame);
+    }
+  }
+
+  /* ---- Libraries ---- */
+
+  function populateLibraries(lib) {
+    state.libraries = lib;
+
+    var rbSel = $('director-rulebook');
+    if (rbSel && Array.isArray(lib.rulebooks)) {
+      rbSel.innerHTML = '';
+      lib.rulebooks.forEach(function (rb) {
+        var opt = document.createElement('option');
+        opt.value = rb.id;
+        opt.textContent = rb.name;
+        rbSel.appendChild(opt);
+      });
+    }
+
+    var ladderSel = $('director-ladder');
+    if (ladderSel && Array.isArray(lib.quality_ladders)) {
+      ladderSel.innerHTML = '';
+      lib.quality_ladders.forEach(function (l) {
+        var opt = document.createElement('option');
+        opt.value = l.id;
+        opt.textContent = l.label;
+        ladderSel.appendChild(opt);
+      });
+    }
+
+    var matList = $('library-materials-list');
+    if (matList && lib.materials) {
+      matList.innerHTML = '';
+      Object.keys(lib.materials).forEach(function (name) {
+        var m = lib.materials[name];
+        var li = document.createElement('li');
+        li.textContent = name + ' [' + (m.type || 'legacy') + ']';
+        matList.appendChild(li);
+      });
+    }
+
+    var rigList = $('library-rigs-list');
+    if (rigList && Array.isArray(lib.lighting_rigs)) {
+      rigList.innerHTML = '';
+      lib.lighting_rigs.forEach(function (r) {
+        var li = document.createElement('li');
+        li.textContent = r.name + ' — ' + r.mood;
+        rigList.appendChild(li);
+      });
+    }
+
+    var sfxList = $('library-sfx-list');
+    if (sfxList && Array.isArray(lib.audio_library)) {
+      sfxList.innerHTML = '';
+      lib.audio_library.forEach(function (a) {
+        var li = document.createElement('li');
+        li.textContent = a.file_name + ' | ' + a.license;
+        sfxList.appendChild(li);
+      });
+    }
+  }
+
+  /* ---- Storyboard UI ---- */
+
+  function renderBudgetSummary() {
+    var out = $('director-budget');
+    if (!out || !state.storyboard || !state.storyboard.budgets) { return; }
+    var ladderId = $('director-ladder') ? $('director-ladder').value : 'previz_3d_fast';
+    var b = state.storyboard.budgets[ladderId];
+    if (!b) { return; }
+    var eta = b.est_hours_3090ti >= 1.0
+      ? (b.est_hours_3090ti + ' hrs')
+      : (b.est_minutes_3090ti >= 1.0 ? (b.est_minutes_3090ti + ' min') : (b.est_seconds_3090ti + ' sec'));
+    out.textContent = 'BUDGET: ' + b.total_frames + ' frames | Est. RTX 3090 Ti: ~' + eta;
+  }
+
+  function renderStoryboard() {
+    var container = $('storyboard-shots');
+    var rulesEl = $('storyboard-rules');
+    if (!container || !state.storyboard) { return; }
+
+    if (rulesEl) {
+      rulesEl.textContent = 'ACTIVE RULES (' + state.storyboard.rulebook_name + '): ' +
+        (state.storyboard.constraints || []).join(' • ');
+    }
+    renderBudgetSummary();
+
+    container.innerHTML = '';
+    var camOpts = (state.libraries && state.libraries.camera_presets) || [];
+    var rigOpts = (state.libraries && state.libraries.lighting_rigs) || [];
+
+    (state.storyboard.shots || []).forEach(function (shot, idx) {
+      var card = document.createElement('div');
+      card.className = 'shot-card';
+
+      var head = document.createElement('div');
+      head.className = 'shot-card-head';
+      head.textContent = 'SHOT ' + (idx + 1) + ' (' + shot.duration + 's @ ' + shot.fps + 'fps)';
+      card.appendChild(head);
+
+      var beatInput = document.createElement('input');
+      beatInput.type = 'text';
+      beatInput.className = 'shot-beat-input';
+      beatInput.value = shot.beat;
+      beatInput.addEventListener('change', function () {
+        shot.beat = beatInput.value;
+        shot.name = 'Shot ' + (idx + 1) + ': ' + shot.beat.slice(0, 42);
+      });
+      card.appendChild(beatInput);
+
+      var row = document.createElement('div');
+      row.className = 'shot-controls-row';
+
+      var camSel = document.createElement('select');
+      camOpts.forEach(function (c) {
+        var o = document.createElement('option');
+        o.value = c.id;
+        o.textContent = 'Cam: ' + c.label;
+        if (c.id === shot.camera_preset) { o.selected = true; }
+        camSel.appendChild(o);
+      });
+      camSel.addEventListener('change', function () { shot.camera_preset = camSel.value; });
+      row.appendChild(camSel);
+
+      var rigSel = document.createElement('select');
+      rigOpts.forEach(function (r) {
+        var o = document.createElement('option');
+        o.value = r.id;
+        o.textContent = 'Light: ' + r.name;
+        if (r.id === shot.lighting_rig) { o.selected = true; }
+        rigSel.appendChild(o);
+      });
+      rigSel.addEventListener('change', function () { shot.lighting_rig = rigSel.value; });
+      row.appendChild(rigSel);
+
+      var durIn = document.createElement('input');
+      durIn.type = 'number';
+      durIn.min = '1';
+      durIn.max = '30';
+      durIn.step = '0.5';
+      durIn.value = String(shot.duration);
+      durIn.title = 'Shot duration (seconds)';
+      durIn.addEventListener('change', function () {
+        shot.duration = Math.max(1, parseFloat(durIn.value) || 3);
+      });
+      row.appendChild(durIn);
+
+      var btnPrev = document.createElement('button');
+      btnPrev.type = 'button';
+      btnPrev.textContent = 'Compile & 3D Previz';
+      btnPrev.addEventListener('click', function () { compileAndPreviewShot(shot); });
+      row.appendChild(btnPrev);
+
+      card.appendChild(row);
+
+      var tags = document.createElement('div');
+      tags.className = 'shot-meta';
+      tags.textContent = 'FX: ' + (shot.fx_layers || []).join(', ') +
+        ' | SFX: ' + ((shot.sfx_cues && shot.sfx_cues.length) ? shot.sfx_cues.join(', ') : 'none');
+      card.appendChild(tags);
+
+      container.appendChild(card);
+    });
+
+    var btnRenderAll = $('btn-render-storyboard');
+    if (btnRenderAll) { btnRenderAll.disabled = false; }
+  }
+
+  function handleGenerateStoryboard() {
+    var promptEl = $('director-prompt');
+    var prompt = promptEl ? promptEl.value.trim() : '';
+    if (prompt.length < 3) {
+      setStatus('Enter a scene prompt first.');
+      return;
+    }
+    var rb = $('director-rulebook') ? $('director-rulebook').value : 'ramen_cutscene';
+    var fps = parseInt(($('director-fps') && $('director-fps').value) || '24', 10);
+    var dur = parseFloat(($('director-duration') && $('director-duration').value) || '9');
+
+    setStatus('Generating storyboard & PBRT shot plan...');
+    apiFetch('/api/director/storyboard', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: prompt, rulebook: rb, fps: fps, total_duration: dur })
+    })
+      .then(function (res) {
+        state.storyboard = res.storyboard;
+        renderStoryboard();
+        setStatus('Storyboard ready: ' + state.storyboard.shots.length + ' shots planned.');
+      })
+      .catch(function (err) {
+        setStatus('Storyboard generation failed: ' + err.message);
+      });
+  }
+
+  function compileAndPreviewShot(shot) {
+    var ladder = $('director-ladder') ? $('director-ladder').value : 'pbrt_prod_1080p';
+    setStatus('Compiling & validating PBRT-v4 sequence for ' + shot.name + '...');
+    apiFetch('/api/director/compile-shot', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ shot: shot, ladder: ladder })
+    })
+      .then(function (res) {
+        var comp = res.compiled;
+        state.activePreview = comp.preview;
+        state.previewFrame = 0;
+        var scrubber = $('previz-scrubber');
+        if (scrubber) {
+          scrubber.max = String(Math.max(1, comp.total_frames - 1));
+          scrubber.value = '0';
+        }
+        var info = $('previz-validation-info');
+        if (info) {
+          info.textContent = 'PBRT-v4 SCHEMA v2 VALIDATED [PASS] | ' +
+            comp.total_frames + ' frames | ' + comp.pbrt_lines_per_frame +
+            ' PBRT lines/frame | Est. 3090 Ti: ~' + comp.budget.est_minutes_3090ti + ' min';
+        }
+        switchTab('previz');
+        drawPreviewFrame(0);
+        setStatus('Shot compiled & validated against scene_to_pbrt.py.');
+      })
+      .catch(function (err) {
+        setStatus('Shot compile/validation failed: ' + err.message);
+      });
+  }
+
+  function handleRenderStoryboard() {
+    if (!state.storyboard) { return; }
+    var ladder = $('director-ladder') ? $('director-ladder').value : 'previz_3d_fast';
+    var title = 'Director Cut';
+    var promptEl = $('director-prompt');
+    if (promptEl && promptEl.value.trim()) {
+      title = promptEl.value.trim().slice(0, 36);
+    }
+
+    setStatus('Creating project & queuing storyboard render (' + ladder + ')...');
+    apiFetch('/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: title,
+        fps: state.storyboard.fps || 24,
+        data: { title: title, fps: state.storyboard.fps || 24, clips: [], markers: [] }
+      })
+    })
+      .then(function (projRes) {
+        var pid = projRes.project.id;
+        return apiFetch('/api/projects/' + encodeURIComponent(pid) + '/render-storyboard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            storyboard: state.storyboard,
+            ladder: ladder,
+            include_sfx: true
+          })
+        }).then(function (jobRes) {
+          return { pid: pid, job: jobRes.job };
+        });
+      })
+      .then(function (ctx) {
+        setStatus('Storyboard render queued (' + ctx.job.id + '). Polling until assembled on timeline...');
+        pollStoryboardJob(ctx.pid, ctx.job.id);
+      })
+      .catch(function (err) {
+        setStatus('Storyboard render failed: ' + err.message);
+      });
+  }
+
+  function pollStoryboardJob(projectId, jobId) {
+    apiFetch('/api/jobs/' + encodeURIComponent(jobId))
+      .then(function (res) {
+        var job = res.job;
+        if (job.status === 'done') {
+          setStatus('Storyboard rendered & assembled! Loading into Timeline...');
+          var sel = $('studio-project-select');
+          if (sel) {
+            var opt = document.createElement('option');
+            opt.value = projectId;
+            opt.textContent = 'Rendered Storyboard (' + projectId + ')';
+            opt.selected = true;
+            sel.appendChild(opt);
+            sel.dispatchEvent(new Event('change'));
+          }
+          switchTab('timeline');
+        } else if (job.status === 'failed') {
+          setStatus('Storyboard render failed: ' + (job.error || 'Unknown error'));
+        } else {
+          var pct = Math.round((job.progress || 0) * 100);
+          setStatus('[' + pct + '%] ' + (job.message || 'Rendering storyboard...'));
+          setTimeout(function () { pollStoryboardJob(projectId, jobId); }, 600);
+        }
+      })
+      .catch(function (err) {
+        setStatus('Job poll error: ' + err.message);
+      });
+  }
+
+  /* ---- Interactive HTML5 Canvas 3D Previz Viewport ---- */
+
+  function evalCam(kfs, frame) {
+    if (!kfs || !kfs.length) {
+      return { position: [0, 1.3, -3.5], lookAt: [0, 0.9, 0], fov: 45 };
+    }
+    if (frame <= kfs[0].frame) { return kfs[0]; }
+    var last = kfs[kfs.length - 1];
+    if (frame >= last.frame) { return last; }
+    var a = kfs[0], b = last;
+    for (var i = 0; i < kfs.length - 1; i++) {
+      if (kfs[i].frame <= frame && frame <= kfs[i + 1].frame) {
+        a = kfs[i]; b = kfs[i + 1]; break;
+      }
+    }
+    var u = (frame - a.frame) / Math.max(1, b.frame - a.frame);
+    var t = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    return {
+      position: [0, 1, 2].map(function (k) { return a.position[k] + (b.position[k] - a.position[k]) * t; }),
+      lookAt: [0, 1, 2].map(function (k) { return a.lookAt[k] + (b.lookAt[k] - a.lookAt[k]) * t; }),
+      fov: (a.fov || 45) + ((b.fov || 45) - (a.fov || 45)) * t
+    };
+  }
+
+  function sub3(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+  function cross3(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+  function dot3(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+  function norm3(a) { var m = Math.sqrt(dot3(a, a)) || 1; return [a[0] / m, a[1] / m, a[2] / m]; }
+
+  function drawPreviewFrame(frame) {
+    var canvas = $('previz-canvas');
+    var p = state.activePreview;
+    if (!canvas || !p) { return; }
+    var ctx = canvas.getContext('2d');
+    var w = canvas.width, h = canvas.height;
+    var bg = p.bg_rgb || [14, 14, 18];
+    var grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, 'rgb(' + (bg[0] + 18) + ',' + (bg[1] + 16) + ',' + (bg[2] + 24) + ')');
+    grad.addColorStop(1, 'rgb(' + bg[0] + ',' + bg[1] + ',' + bg[2] + ')');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    var cam = evalCam(p.keyframes, frame);
+    var fwd = norm3(sub3(cam.lookAt, cam.position));
+    var right = norm3(cross3(fwd, [0, 1, 0]));
+    var up = cross3(right, fwd);
+    var flen = (0.5 * h) / Math.tan(((cam.fov || 45) * Math.PI) / 360);
+    var lightDir = norm3([-0.4, 0.8, -0.45]);
+
+    var tris = [];
+    (p.meshes || []).forEach(function (m) {
+      var pos = m.positions || [];
+      var idx = m.indices || [];
+      var col = m.color || [180, 180, 180];
+      for (var i = 0; i < idx.length; i += 3) {
+        var p0 = pos[idx[i]], p1 = pos[idx[i + 1]], p2 = pos[idx[i + 2]];
+        if (!p0 || !p1 || !p2) { continue; }
+        var n = norm3(cross3(sub3(p1, p0), sub3(p2, p0)));
+        var shade = Math.max(0.22, Math.abs(dot3(n, lightDir)));
+        var proj = [];
+        var zSum = 0;
+        var ok = true;
+        [p0, p1, p2].forEach(function (v) {
+          var rel = sub3(v, cam.position);
+          var cz = dot3(rel, fwd);
+          if (cz <= 0.15) { ok = false; return; }
+          proj.push([w * 0.5 + (dot3(rel, right) / cz) * flen, h * 0.5 - (dot3(rel, up) / cz) * flen]);
+          zSum += cz;
+        });
+        if (ok) {
+          tris.push({
+            z: zSum / 3,
+            pts: proj,
+            fill: 'rgb(' + Math.min(255, Math.round(col[0] * shade + 12)) + ',' +
+              Math.min(255, Math.round(col[1] * shade + 10)) + ',' +
+              Math.min(255, Math.round(col[2] * shade + 14)) + ')'
+          });
+        }
+      }
+    });
+
+    tris.sort(function (a, b) { return b.z - a.z; });
+    tris.forEach(function (tr) {
+      ctx.beginPath();
+      ctx.moveTo(tr.pts[0][0], tr.pts[0][1]);
+      ctx.lineTo(tr.pts[1][0], tr.pts[1][1]);
+      ctx.lineTo(tr.pts[2][0], tr.pts[2][1]);
+      ctx.closePath();
+      ctx.fillStyle = tr.fill;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+    });
+
+    var readout = $('previz-frame-readout');
+    if (readout) {
+      readout.textContent = 'Frame ' + frame + ' / ' + Math.max(0, (p.total_frames || 1) - 1) +
+        ' | FOV ' + Number(cam.fov || 45).toFixed(1) + '°';
+    }
+  }
+
+  function togglePrevizPlay() {
+    if (!state.activePreview) { return; }
+    state.previewPlaying = !state.previewPlaying;
+    var btn = $('btn-previz-play');
+    if (btn) { btn.textContent = state.previewPlaying ? 'Pause Previz' : 'Play 3D Previz'; }
+    if (!state.previewPlaying) {
+      cancelAnimationFrame(state.previewRaf);
+      return;
+    }
+    var lastTs = performance.now();
+    var fps = state.activePreview.fps || 24;
+    function tick(now) {
+      if (!state.previewPlaying || !state.activePreview) { return; }
+      if (now - lastTs >= 1000 / fps) {
+        lastTs = now;
+        state.previewFrame = (state.previewFrame + 1) % Math.max(1, state.activePreview.total_frames);
+        var scrubber = $('previz-scrubber');
+        if (scrubber) { scrubber.value = String(state.previewFrame); }
+        drawPreviewFrame(state.previewFrame);
+      }
+      state.previewRaf = requestAnimationFrame(tick);
+    }
+    state.previewRaf = requestAnimationFrame(tick);
+  }
+
+  /* ---- Bootstrap ---- */
+
+  function boot() {
+    document.querySelectorAll('.studio-tab-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        switchTab(btn.getAttribute('data-tab'));
+      });
+    });
+
+    var btnGen = $('btn-generate-storyboard');
+    if (btnGen) { btnGen.addEventListener('click', handleGenerateStoryboard); }
+
+    var btnRenderSb = $('btn-render-storyboard');
+    if (btnRenderSb) { btnRenderSb.addEventListener('click', handleRenderStoryboard); }
+
+    var ladderSel = $('director-ladder');
+    if (ladderSel) { ladderSel.addEventListener('change', renderBudgetSummary); }
+
+    var scrubber = $('previz-scrubber');
+    if (scrubber) {
+      scrubber.addEventListener('input', function () {
+        state.previewFrame = parseInt(scrubber.value, 10) || 0;
+        drawPreviewFrame(state.previewFrame);
+      });
+    }
+
+    var btnPrevPlay = $('btn-previz-play');
+    if (btnPrevPlay) { btnPrevPlay.addEventListener('click', togglePrevizPlay); }
+
+    if (window.location.protocol === 'file:') { return; }
+
+    apiFetch('/api/libraries')
+      .then(populateLibraries)
+      .catch(function () { /* offline mode */ });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
