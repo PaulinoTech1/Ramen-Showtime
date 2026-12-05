@@ -141,7 +141,9 @@
     (options.markers || []).forEach(function (m) { consider(m, 'marker', 1); });
     (options.edges || []).forEach(function (e) { consider(e, 'edge', 2); });
     if (best) {
-      return { time: best.time, snappedTo: best.kind };
+    
+
+  return { time: best.time, snappedTo: best.kind };
     }
     return { time: frameTime, snappedTo: 'frame' };
   }
@@ -568,6 +570,61 @@
     };
   }
 
+
+  /* ---- undo / redo history ---- */
+
+  function cloneState(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function createHistory(initialState, limit) {
+    return {
+      past: [],
+      present: cloneState(initialState),
+      future: [],
+      limit: (typeof limit === 'number' && limit > 0) ? Math.floor(limit) : 50
+    };
+  }
+
+  function pushHistory(history, nextState) {
+    var nextJson = JSON.stringify(nextState);
+    if (nextJson === JSON.stringify(history.present)) {
+      return history;
+    }
+    var past = history.past.concat([cloneState(history.present)]);
+    if (past.length > history.limit) {
+      past = past.slice(past.length - history.limit);
+    }
+    return {
+      past: past,
+      present: JSON.parse(nextJson),
+      future: [],
+      limit: history.limit
+    };
+  }
+
+  function undoHistory(history) {
+    if (!history.past.length) { return history; }
+    var prev = history.past[history.past.length - 1];
+    return {
+      past: history.past.slice(0, history.past.length - 1),
+      present: cloneState(prev),
+      future: [cloneState(history.present)].concat(history.future),
+      limit: history.limit
+    };
+  }
+
+  function redoHistory(history) {
+    if (!history.future.length) { return history; }
+    var next = history.future[0];
+    return {
+      past: history.past.concat([cloneState(history.present)]),
+      present: cloneState(next),
+      future: history.future.slice(1),
+      limit: history.limit
+    };
+  }
+
   return {
     FPS_CHOICES: FPS_CHOICES,
     TRACKS: TRACKS,
@@ -602,6 +659,10 @@
     serializeProject: serializeProject,
     parseProject: parseProject,
     defaultPlaceholders: defaultPlaceholders,
-    newProject: newProject
+    newProject: newProject,
+    createHistory: createHistory,
+    pushHistory: pushHistory,
+    undoHistory: undoHistory,
+    redoHistory: redoHistory
   };
 });

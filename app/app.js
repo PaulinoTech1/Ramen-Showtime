@@ -47,7 +47,8 @@
     media: {},
     mediaOrder: [],
     activeVideoId: null,
-    activeVideoUrl: null
+    activeVideoUrl: null,
+    localFiles: []
   };
 
   var audio = {
@@ -118,6 +119,7 @@
 
   function renderAll() {
     renderTransport();
+    window.dispatchEvent(new CustomEvent('ramen:project-changed'));
     renderTimeline();
     renderInspector();
   }
@@ -457,6 +459,35 @@
     if (!clip) { return; }
     state.project.clips = state.project.clips.filter(function (c) { return c.id !== id; });
     if (state.selectedId === id) { state.selectedId = null; }
+
+    window.RamenAppBridge = {
+      getProject: function () { return state.project; },
+      getLocalFiles: function () { return state.localFiles.slice(); },
+      importFileList: function (files) { importFiles(files); },
+      setNotice: setNotice,
+      restoreSnapshot: function (snap) {
+        var parsed = core.parseProject(snap);
+        if (!parsed.project) { return; }
+        /* Re-link clips to already-loaded browser media by fileName */
+        parsed.project.clips.forEach(function (c) {
+          if (!c.fileName) { return; }
+          state.mediaOrder.forEach(function (mid) {
+            var m = state.media[mid];
+            if (m && m.fileName === c.fileName) {
+              c.mediaId = m.id;
+              c.placeholder = false;
+            }
+          });
+        });
+        state.project = parsed.project;
+        el.projectTitle.value = state.project.title;
+        el.fpsSelect.value = String(state.project.fps);
+        state.selectedId = null;
+        renderAll();
+        syncVideo();
+      }
+    };
+
     renderAll();
     syncVideo();
     setNotice('Deleted "' + clip.name + '".');

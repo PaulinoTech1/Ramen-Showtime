@@ -335,3 +335,24 @@ test('neighborEdges collects other clips starts and ends on the track', () => {
   };
   assert.deepEqual(core.neighborEdges(project, 'A1', 'a').sort((x, y) => x - y), [10, 15]);
 });
+
+test('history undo and redo step cleanly and ignore duplicate snapshots', () => {
+  const s0 = { title: 'A', clips: [] };
+  const s1 = { title: 'B', clips: [{ id: 'c1' }] };
+  const s2 = { title: 'C', clips: [{ id: 'c1' }, { id: 'c2' }] };
+  let h = core.createHistory(s0, 10);
+  assert.strictEqual(core.pushHistory(h, { title: 'A', clips: [] }), h);
+  h = core.pushHistory(h, s1);
+  h = core.pushHistory(h, s2);
+  assert.strictEqual(h.past.length, 2);
+  h = core.undoHistory(h);
+  assert.strictEqual(h.present.title, 'B');
+  assert.strictEqual(h.future.length, 1);
+  h = core.undoHistory(h);
+  assert.strictEqual(h.present.title, 'A');
+  assert.strictEqual(core.undoHistory(h), h);
+  h = core.redoHistory(h);
+  assert.strictEqual(h.present.title, 'B');
+  h = core.pushHistory(h, { title: 'D', clips: [] });
+  assert.strictEqual(h.future.length, 0);
+});

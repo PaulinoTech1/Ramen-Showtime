@@ -44,6 +44,8 @@
   </div>
 
   <div class="toolbar-group" aria-label="Edit">
+    <button type="button" id="btn-undo" title="Undo (Ctrl+Z)" disabled>Undo</button>
+    <button type="button" id="btn-redo" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button>
     <button type="button" id="btn-split">Split at playhead</button>
     <button type="button" id="btn-duplicate">Duplicate</button>
     <button type="button" id="btn-delete">Delete clip</button>
@@ -60,9 +62,83 @@
   </div>
 </header>
 
+<div id="studio-bar" aria-label="Studio status">
+  <span id="badge-studio" class="studio-badge badge-neutral">STUDIO: CHECKING...</span>
+  <span id="badge-ffmpeg" class="studio-badge badge-neutral">FFMPEG: --</span>
+  <span id="badge-gpu" class="studio-badge badge-neutral">GPU: --</span>
+  <span id="badge-pbrt" class="studio-badge badge-neutral">PBRT: --</span>
+</div>
+
 <div id="notice" role="status" aria-live="polite">Ready. Import media files to replace the placeholders.</div>
 
-<main>
+<nav id="studio-tabs" aria-label="Studio workspaces">
+  <button type="button" class="studio-tab-btn" data-tab="director" aria-pressed="false">1. Prompt Director</button>
+  <button type="button" class="studio-tab-btn" data-tab="previz" aria-pressed="false">2. 3D Previz &amp; Look-Dev</button>
+  <button type="button" class="studio-tab-btn" data-tab="timeline" aria-pressed="true">3. Timeline &amp; Export</button>
+  <button type="button" class="studio-tab-btn" data-tab="libraries" aria-pressed="false">4. Materials, Rigs &amp; SFX</button>
+</nav>
+
+<section class="studio-tab-pane" data-pane="director" hidden>
+  <div class="director-box">
+    <h2>Prompt-to-Video AI Director (PBRT-v4 + Previz)</h2>
+    <textarea id="director-prompt" rows="3" placeholder="Describe your cutscene beats... e.g. Giant golden rooster falls onto the wet ramen shop floor among spilled bowls; Amaterasu black flames coil around it as lanterns gutter; dramatic close-up cluck."></textarea>
+    <div class="studio-controls">
+      <label class="toolbar-field">Rulebook
+        <select id="director-rulebook"></select>
+      </label>
+      <label class="toolbar-field">FPS
+        <select id="director-fps">
+          <option value="24" selected>24</option>
+          <option value="30">30</option>
+        </select>
+      </label>
+      <label class="toolbar-field">Duration (s)
+        <input type="number" id="director-duration" min="3" max="60" step="1" value="9">
+      </label>
+      <label class="toolbar-field">Quality Ladder
+        <select id="director-ladder"></select>
+      </label>
+      <button type="button" id="btn-generate-storyboard" class="btn-primary">Generate Storyboard</button>
+      <button type="button" id="btn-render-storyboard" disabled>Render Storyboard to Timeline</button>
+    </div>
+    <div id="director-status" class="readout">Enter a prompt to generate an editable multi-shot PBRT-v4 storyboard.</div>
+    <div id="director-budget" class="readout"></div>
+    <div id="storyboard-rules" class="storyboard-rules"></div>
+    <div id="storyboard-shots" class="storyboard-grid"></div>
+  </div>
+</section>
+
+<section class="studio-tab-pane" data-pane="previz" hidden>
+  <div class="director-box">
+    <h2>Interactive 3D Camera Previz &amp; Schema v2 Validation</h2>
+    <div id="previz-validation-info" class="readout">Compile any shot from the Prompt Director tab to inspect framing and camera splines here.</div>
+    <canvas id="previz-canvas" width="768" height="432"></canvas>
+    <div class="studio-controls">
+      <button type="button" id="btn-previz-play">Play 3D Previz</button>
+      <input type="range" id="previz-scrubber" min="0" max="48" value="0" style="flex:1">
+      <span id="previz-frame-readout" class="readout">Frame 0 / 0</span>
+    </div>
+  </div>
+</section>
+
+<section class="studio-tab-pane" data-pane="libraries" hidden>
+  <div class="director-box libraries-grid">
+    <div>
+      <h2>PBRT-v4 Material Presets</h2>
+      <ul id="library-materials-list" class="library-list"></ul>
+    </div>
+    <div>
+      <h2>Lighting Rigs</h2>
+      <ul id="library-rigs-list" class="library-list"></ul>
+    </div>
+    <div>
+      <h2>Provenance-Tracked SFX (audio/)</h2>
+      <ul id="library-sfx-list" class="library-list"></ul>
+    </div>
+  </div>
+</section>
+
+<main class="studio-tab-pane" data-pane="timeline">
   <div id="workspace">
     <section id="monitor-panel" aria-label="Preview monitor">
       <div id="monitor">
@@ -162,6 +238,29 @@
     </aside>
   </div>
 
+  <section id="studio-panel" aria-label="Studio Server and Render" hidden>
+    <h2>Studio Render &amp; Project Server</h2>
+    <div class="studio-controls">
+      <button type="button" id="btn-studio-save">Save to Server</button>
+      <select id="studio-project-select" aria-label="Saved Studio projects">
+        <option value="">-- Saved projects --</option>
+      </select>
+      <button type="button" id="btn-import-repo-sfx">Import Repo SFX (audio/)</button>
+      <label class="toolbar-field">Preset
+        <select id="render-preset">
+          <option value="draft_720p">Draft 720p (Fast, CRF 23)</option>
+          <option value="master_1080p" selected>Master 1080p (CRF 18)</option>
+          <option value="high_1080p">High 1080p (CRF 14)</option>
+        </select>
+      </label>
+      <button type="button" id="btn-render-mp4" class="btn-primary">Render Timeline to MP4</button>
+      <button type="button" id="btn-pbrt-proof">Validate / Test PBRT Cornell</button>
+    </div>
+    <ul id="studio-jobs-list" aria-live="polite">
+      <li class="studio-job-empty">No render or validation jobs yet.</li>
+    </ul>
+  </section>
+
   <section id="bin-panel" aria-label="Media bin">
     <h2>Media bin</h2>
     <div id="bin-drop">
@@ -203,5 +302,7 @@
 
 <script src="timeline-core.js"></script>
 <script src="app.js"></script>
+<script src="studio-client.js"></script>
+<script src="director-ui.js"></script>
 </body>
 </html>
