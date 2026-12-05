@@ -15,6 +15,7 @@
   var state = {
     libraries: null,
     storyboard: null,
+    activeShot: null,
     activePreview: null,
     previewFrame: 0,
     previewPlaying: false,
@@ -65,6 +66,28 @@
   function populateLibraries(lib) {
     state.libraries = lib;
 
+    var tplSel = $('director-template');
+    if (tplSel && Array.isArray(lib.prompt_templates)) {
+      tplSel.innerHTML = '<option value="">-- Pick a cutscene prompt template --</option>';
+      lib.prompt_templates.forEach(function (t) {
+        var opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = t.title;
+        tplSel.appendChild(opt);
+      });
+    }
+
+    var gradeSel = $('render-grade');
+    if (gradeSel && Array.isArray(lib.color_grades)) {
+      gradeSel.innerHTML = '';
+      lib.color_grades.forEach(function (g) {
+        var opt = document.createElement('option');
+        opt.value = g.id;
+        opt.textContent = g.label;
+        gradeSel.appendChild(opt);
+      });
+    }
+
     var rbSel = $('director-rulebook');
     if (rbSel && Array.isArray(lib.rulebooks)) {
       rbSel.innerHTML = '';
@@ -105,6 +128,16 @@
         var li = document.createElement('li');
         li.textContent = r.name + ' — ' + r.mood;
         rigList.appendChild(li);
+      });
+    }
+
+    var heroList = $('library-hero-list');
+    if (heroList && Array.isArray(lib.hero_assets)) {
+      heroList.innerHTML = '';
+      lib.hero_assets.forEach(function (h) {
+        var li = document.createElement('li');
+        li.textContent = h.label;
+        heroList.appendChild(li);
       });
     }
 
@@ -204,6 +237,20 @@
       });
       row.appendChild(durIn);
 
+      var heroOpts = (state.libraries && state.libraries.hero_assets) || [];
+      if (heroOpts.length) {
+        var heroSel = document.createElement('select');
+        heroOpts.forEach(function (h) {
+          var o = document.createElement('option');
+          o.value = h.id;
+          o.textContent = 'Hero: ' + h.label;
+          if (h.id === (shot.hero_asset || 'procedural_hero')) { o.selected = true; }
+          heroSel.appendChild(o);
+        });
+        heroSel.addEventListener('change', function () { shot.hero_asset = heroSel.value; });
+        row.appendChild(heroSel);
+      }
+
       var btnPrev = document.createElement('button');
       btnPrev.type = 'button';
       btnPrev.textContent = 'Compile & 3D Previz';
@@ -221,8 +268,10 @@
       container.appendChild(card);
     });
 
-    var btnRenderAll = $('btn-render-storyboard');
-    if (btnRenderAll) { btnRenderAll.disabled = false; }
+    ['btn-render-storyboard', 'btn-save-storyboard', 'btn-export-3090ti-bundle'].forEach(function (id) {
+      var b = $(id);
+      if (b) { b.disabled = false; }
+    });
   }
 
   function handleGenerateStoryboard() {
@@ -262,6 +311,7 @@
     })
       .then(function (res) {
         var comp = res.compiled;
+        state.activeShot = shot;
         state.activePreview = comp.preview;
         state.previewFrame = 0;
         var scrubber = $('previz-scrubber');
@@ -482,6 +532,237 @@
     state.previewRaf = requestAnimationFrame(tick);
   }
 
+
+  function applyCameraOverrides() {
+    if (!state.activeShot) { return; }
+    var fov = parseFloat(($('previz-fov') && $('previz-fov').value) || '42');
+    var yOff = parseFloat(($('previz-cam-y') && $('previz-cam-y').value) || '0');
+    var zOff = parseFloat(($('previz-cam-z') && $('previz-cam-z').value) || '0');
+    state.activeShot.camera_overrides = { fov: fov, y_offset: yOff, z_offset: zOff };
+    compileAndPreviewShot(state.activeShot);
+  }
+
+  function renderCurrentLookdevFrame() {
+    if (!state.activeShot) {
+      setStatus('Compile a shot first to run a single-frame Look-Dev render.');
+      return;
+    }
+    var cap = $('lookdev-caption');
+    if (cap) { cap.textContent = 'Rendering frame ' + state.previewFrame + '...'; }
+    apiFetch('/api/director/render-frame', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ shot: state.activeShot, frame_index: state.previewFrame, spp: 32 })
+    })
+      .then(function (res) {
+        var ld = res.lookdev;
+        var img = $('previz-lookdev-img');
+        if (img && ld && ld.url) {
+          img.src = ld.url + '?t=' + Date.now();
+          img.hidden = false;
+        }
+        if (cap) {
+          cap.textContent = 'Frame ' + ld.frame + ' | Backend: ' + ld.backend + ' (' + ld.spp + ' spp)';
+        }
+        setStatus('Look-Dev frame rendered via ' + ld.backend + '.');
+      })
+      .catch(function (err) {
+        if (cap) { cap.textContent = 'Look-Dev failed: ' + err.message; }
+        setStatus('Look-Dev render failed: ' + err.message);
+      });
+  }
+
+  function handleMeshUpload() {
+    var inp = $('mesh-upload-input');
+    var out = $('mesh-upload-status');
+    if (!inp || !inp.files || !inp.files.length) {
+      if (out) { out.textContent = 'Select a .obj or .ply file first.'; }
+      return;
+    }
+    var file = inp.files[0];
+    if (out) { out.textContent = 'Uploading & converting ' + file.name + '...'; }
+    apiFetch('/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Mesh Library', fps: 24, data: { title: 'Mesh Library', fps: 24, clips: [], markers: [] } })
+    })
+      .then(function (projRes) {
+        var fd = new FormData();
+        fd.append('file', file, file.name);
+        return apiFetch('/api/projects/' + encodeURIComponent(projRes.project.id) + '/import-mesh', {
+          method: 'POST',
+          body: fd
+        });
+      })
+      .then(function (res) {
+        if (out) {
+          var tris = res.mesh_info && res.mesh_info.triangles ? (' (' + res.mesh_info.triangles + ' tris)') : '';
+          out.textContent = 'Imported PBRT-ready mesh: ' + res.asset.file_name + tris;
+        }
+      })
+      .catch(function (err) {
+        if (out) { out.textContent = 'Mesh import failed: ' + err.message; }
+      });
+  }
+
+
+  function refreshTelemetry() {
+    apiFetch('/api/telemetry')
+      .then(function (res) {
+        var t = res.telemetry;
+        var el = $('badge-telemetry');
+        if (!el || !t) { return; }
+        if (t.gpu && t.gpu.available) {
+          el.textContent = 'GPU: ' + Math.round(t.gpu.utilization_pct || 0) + '% | ' +
+            Math.round(t.gpu.vram_used_mb || 0) + '/' + Math.round(t.gpu.vram_total_mb || 0) + 'MB | ' +
+            Math.round(t.gpu.temp_c || 0) + 'C | DISK: ' + t.disk_free_gb + 'GB';
+          el.className = 'studio-badge badge-ready';
+        } else {
+          el.textContent = 'CPU: ' + t.cpu_count + 'c | DISK FREE: ' + t.disk_free_gb + ' GB';
+          el.className = 'studio-badge badge-neutral';
+        }
+      })
+      .catch(function () {});
+  }
+
+  function runHardwareBenchmark() {
+    setStatus('Running 1-frame Cornell hardware benchmark...');
+    apiFetch('/api/telemetry/benchmark', { method: 'POST' })
+      .then(function (res) {
+        var b = res.benchmark;
+        setStatus('Benchmark (' + b.device + '): ' + b.elapsed_sec + 's | Est. 1080p/1024spp: ~' + b.est_1080p_1024spp_sec + 's/frame.');
+      })
+      .catch(function (err) {
+        setStatus('Benchmark failed: ' + err.message);
+      });
+  }
+
+  function refreshSavedStoryboards() {
+    apiFetch('/api/storyboards')
+      .then(function (res) {
+        var sel = $('saved-storyboards-select');
+        if (!sel) { return; }
+        var list = res.storyboards || [];
+        sel.innerHTML = '<option value="">-- Saved storyboards (' + list.length + ') --</option>';
+        list.forEach(function (item) {
+          var opt = document.createElement('option');
+          opt.value = item.id;
+          opt.textContent = item.title;
+          sel.appendChild(opt);
+        });
+      })
+      .catch(function () {});
+  }
+
+  function handleSaveStoryboard() {
+    if (!state.storyboard) { return; }
+    var title = (state.storyboard.prompt || 'Saved Storyboard').slice(0, 48);
+    apiFetch('/api/storyboards', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: title, prompt: state.storyboard.prompt || '', storyboard: state.storyboard })
+    })
+      .then(function () {
+        setStatus('Saved storyboard "' + title + '" to Studio database.');
+        refreshSavedStoryboards();
+      })
+      .catch(function (err) {
+        setStatus('Save storyboard failed: ' + err.message);
+      });
+  }
+
+  function handleLoadSavedStoryboard(id) {
+    if (!id) { return; }
+    apiFetch('/api/storyboards/' + encodeURIComponent(id))
+      .then(function (res) {
+        state.storyboard = res.storyboard;
+        var pEl = $('director-prompt');
+        if (pEl && res.prompt) { pEl.value = res.prompt; }
+        renderStoryboard();
+        setStatus('Loaded saved storyboard "' + res.title + '".');
+      })
+      .catch(function (err) {
+        setStatus('Load storyboard failed: ' + err.message);
+      });
+  }
+
+  function handleContactSheet() {
+    if (!state.activeShot) {
+      setStatus('Compile a shot first to generate a 5-frame contact sheet.');
+      return;
+    }
+    setStatus('Generating 5-frame contact sheet filmstrip...');
+    apiFetch('/api/director/contact-sheet', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ shot: state.activeShot, spp: 16 })
+    })
+      .then(function (res) {
+        var cs = res.contact_sheet;
+        var wrap = $('contact-sheet-wrap');
+        var img = $('contact-sheet-img');
+        var cap = $('contact-sheet-caption');
+        if (wrap) { wrap.hidden = false; }
+        if (img) { img.src = cs.url + '?t=' + Date.now(); }
+        if (cap) { cap.textContent = '5-Frame Contact Sheet (frames ' + cs.frames.join(', ') + ' | ' + cs.backend + ')'; }
+        setStatus('5-frame contact sheet ready.');
+      })
+      .catch(function (err) {
+        setStatus('Contact sheet failed: ' + err.message);
+      });
+  }
+
+  function handleExport3090TiBundle() {
+    if (!state.storyboard) { return; }
+    var ladder = $('director-ladder') ? $('director-ladder').value : 'pbrt_prod_1080p';
+    setStatus('Compiling & packaging portable RTX 3090 Ti render bundle (' + ladder + ')...');
+    apiFetch('/api/director/export-3090ti-bundle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ storyboard: state.storyboard, ladder: ladder })
+    })
+      .then(function (res) {
+        var b = res.bundle;
+        setStatus('Bundle ready (' + b.shots + ' shots, ' + b.total_frames + ' frames) — downloading...');
+        window.open(b.url, '_blank');
+      })
+      .catch(function (err) {
+        setStatus('Bundle export failed: ' + err.message);
+      });
+  }
+
+  function handleSaveCustomMaterial() {
+    var name = ($('mat-name') && $('mat-name').value || '').trim();
+    var type = ($('mat-type') && $('mat-type').value) || 'conductor';
+    var hex = ($('mat-color') && $('mat-color').value) || '#f2c44d';
+    var rough = parseFloat(($('mat-roughness') && $('mat-roughness').value) || '0.18');
+    var out = $('mat-save-status');
+    if (!name) {
+      if (out) { out.textContent = 'Enter a material name first.'; }
+      return;
+    }
+    var r = parseInt(hex.slice(1, 3), 16) / 255;
+    var g = parseInt(hex.slice(3, 5), 16) / 255;
+    var b = parseInt(hex.slice(5, 7), 16) / 255;
+    apiFetch('/api/materials', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name, type: type, reflectance: [r, g, b], roughness: rough })
+    })
+      .then(function (res) {
+        if (out) { out.textContent = 'Saved custom PBRT material: ' + res.saved.name + ' [' + type + ']'; }
+        var matList = $('library-materials-list');
+        if (matList) {
+          var li = document.createElement('li');
+          li.textContent = res.saved.name + ' [' + type + '] (CUSTOM)';
+          matList.prepend(li);
+        }
+      })
+      .catch(function (err) {
+        if (out) { out.textContent = 'Material save failed: ' + err.message; }
+      });
+  }
+
   /* ---- Bootstrap ---- */
 
   function boot() {
@@ -511,8 +792,49 @@
     var btnPrevPlay = $('btn-previz-play');
     if (btnPrevPlay) { btnPrevPlay.addEventListener('click', togglePrevizPlay); }
 
+    [['previz-fov', 'previz-fov-val', '°'], ['previz-cam-y', 'previz-cam-y-val', ''], ['previz-cam-z', 'previz-cam-z-val', '']].forEach(function (cfg) {
+      var sl = $(cfg[0]), val = $(cfg[1]);
+      if (sl && val) {
+        sl.addEventListener('input', function () { val.textContent = sl.value + cfg[2]; });
+      }
+    });
+    var btnApplyCam = $('btn-apply-cam-overrides');
+    if (btnApplyCam) { btnApplyCam.addEventListener('click', applyCameraOverrides); }
+    var btnLookdev = $('btn-render-lookdev');
+    if (btnLookdev) { btnLookdev.addEventListener('click', renderCurrentLookdevFrame); }
+    var btnUploadMesh = $('btn-upload-mesh');
+    if (btnUploadMesh) { btnUploadMesh.addEventListener('click', handleMeshUpload); }
+
+    var tplSel = $('director-template');
+    if (tplSel) {
+      tplSel.addEventListener('change', function () {
+        if (!tplSel.value || !state.libraries) { return; }
+        var found = (state.libraries.prompt_templates || []).filter(function (t) { return t.id === tplSel.value; })[0];
+        if (!found) { return; }
+        if ($('director-prompt')) { $('director-prompt').value = found.prompt; }
+        if ($('director-rulebook')) { $('director-rulebook').value = found.rulebook; }
+        if ($('director-duration')) { $('director-duration').value = String(found.duration || 10); }
+        setStatus('Loaded prompt template: ' + found.title);
+      });
+    }
+    var btnSaveSb = $('btn-save-storyboard');
+    if (btnSaveSb) { btnSaveSb.addEventListener('click', handleSaveStoryboard); }
+    var selSavedSb = $('saved-storyboards-select');
+    if (selSavedSb) { selSavedSb.addEventListener('change', function () { handleLoadSavedStoryboard(selSavedSb.value); }); }
+    var btnSheet = $('btn-contact-sheet');
+    if (btnSheet) { btnSheet.addEventListener('click', handleContactSheet); }
+    var btnBundle = $('btn-export-3090ti-bundle');
+    if (btnBundle) { btnBundle.addEventListener('click', handleExport3090TiBundle); }
+    var btnSaveMat = $('btn-save-material');
+    if (btnSaveMat) { btnSaveMat.addEventListener('click', handleSaveCustomMaterial); }
+    var btnBench = $('btn-benchmark-hw');
+    if (btnBench) { btnBench.addEventListener('click', runHardwareBenchmark); }
+
     if (window.location.protocol === 'file:') { return; }
 
+    refreshTelemetry();
+    setInterval(refreshTelemetry, 15000);
+    refreshSavedStoryboards();
     apiFetch('/api/libraries')
       .then(populateLibraries)
       .catch(function () { /* offline mode */ });

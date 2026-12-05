@@ -29,6 +29,73 @@ from .libraries import (
 from .worker_ps5killer import validate_scene_json
 
 
+
+import json
+import os
+import urllib.request
+
+
+def list_hero_assets(renderer_dir: Path) -> List[Dict[str, Any]]:
+    """Discover built-in hero 3D geometry sets (including real Golden Rooster PLY parts)."""
+    parts_dir = renderer_dir / "scenes" / "hero_frame" / "parts"
+    plys = sorted(parts_dir.glob("*.ply")) if parts_dir.is_dir() else []
+    assets = [
+        {
+            "id": "procedural_hero",
+            "label": "Procedural Hero Proxy (Zero External Files)",
+            "kind": "procedural",
+            "part_count": 3,
+        }
+    ]
+    if plys:
+        assets.insert(
+            0,
+            {
+                "id": "golden_rooster_hero",
+                "label": f"Golden Rooster Hero ({len(plys)} real PLY parts)",
+                "kind": "ply_bundle",
+                "part_count": len(plys),
+                "parts_dir": str(parts_dir),
+            },
+        )
+    return assets
+
+
+def _try_gemini_storyboard(prompt: str, rulebook: Dict[str, Any], fps: int, total_duration: float) -> Optional[List[Dict[str, Any]]]:
+    """Optional live Gemini API Director when GEMINI_API_KEY is set (stdlib urllib, zero extra deps)."""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+    model = os.environ.get("RAMEN_DIRECTOR_MODEL", "gemini-2.5-flash")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+    sys_prompt = (
+        "You are a cinematic 3D cutscene director for PBRT-v4. Return ONLY valid JSON: "
+        '{"shots":[{"beat":"...","duration":3.0,"camera_preset":"dolly_in|hero_orbit|low_angle_push|vortex_pull|dramatic_hold",'
+        '"lighting_rig":"chiaroscuro_ramen_shop|void_vortex|golden_hero_studio",'
+        '"fx_layers":["black_flames","ramen_shop_props","void_spires"],'
+        '"sfx_cues":["forge_fire.mp3","medium_rooster_crowing.ogg"]}]}. '
+        f"Total duration approx {total_duration}s at {fps}fps. Standing rules: {'; '.join(rulebook['constraints'])}"
+    )
+    body = json.dumps(
+        {
+            "contents": [{"parts": [{"text": f"{sys_prompt}\n\nUser prompt: {prompt}"}]}],
+            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4},
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        text = payload["candidates"][0]["content"]["parts"][0]["text"]
+        parsed = json.loads(text)
+        raw_shots = parsed.get("shots")
+        if isinstance(raw_shots, list) and raw_shots:
+            return raw_shots[:6]
+    except Exception:
+        return None
+    return None
+
+
 CAMERA_PRESETS: Dict[str, Dict[str, Any]] = {
     "dolly_in": {
         "label": "Dramatic Dolly-In",
@@ -146,6 +213,48 @@ def generate_storyboard(
 ) -> Dict[str, Any]:
     """Generate a structured, editable multi-shot Storyboard from a user prompt."""
     rb = RULEBOOKS.get(rulebook_id, RULEBOOKS["ramen_cutscene"])
+    llm_shots = _try_gemini_storyboard(prompt, rb, fps, total_duration)
+    if llm_shots:
+        shots = []
+        cursor = 0.0
+        for i, item in enumerate(llm_shots):
+            dur = round(max(1.5, float(item.get("duration") or (total_duration / len(llm_shots)))), 2)
+            beat = str(item.get("beat") or f"Beat {i + 1}").strip()
+            cam_p = item.get("camera_preset") if item.get("camera_preset") in CAMERA_PRESETS else "dolly_in"
+            rig_id = item.get("lighting_rig") if item.get("lighting_rig") in LIGHTING_RIGS else rb["default_lighting"]
+            fx = [x for x in (item.get("fx_layers") or []) if isinstance(x, str)] or ["ramen_shop_props"]
+            sfx = [x for x in (item.get("sfx_cues") or []) if x in ("forge_fire.mp3", "medium_rooster_crowing.ogg")]
+            shots.append({
+                "id": f"shot-{i + 1:02d}-{uuid.uuid4().hex[:6]}",
+                "index": i + 1,
+                "name": f"Shot {i + 1}: {beat[:42]}",
+                "beat": beat,
+                "start": round(cursor, 2),
+                "duration": dur,
+                "fps": fps,
+                "camera_preset": cam_p,
+                "lighting_rig": rig_id,
+                "hero_asset": "golden_rooster_hero" if any(w in full_low for w in ("rooster", "chicken", "ramen", "darkness")) else "procedural_hero",
+                "hero_asset": "golden_rooster_hero" if "rooster" in (prompt + beat).lower() or "chicken" in (prompt + beat).lower() else "procedural_hero",
+                "fx_layers": fx,
+                "motion_blur": True,
+                "focus_pull": True,
+                "sfx_cues": sfx,
+                "backend": "pbrt_gpu",
+            })
+            cursor += dur
+        return {
+            "id": f"sb-{uuid.uuid4().hex[:8]}",
+            "prompt": prompt.strip(),
+            "director_engine": "gemini_api",
+            "rulebook": rb["id"],
+            "rulebook_name": rb["name"],
+            "constraints": list(rb["constraints"]),
+            "fps": fps,
+            "total_duration": round(cursor, 2),
+            "shots": shots,
+        }
+
     beats = _split_prompt_beats(prompt, max_shots=4)
     n = len(beats)
     shot_dur = round(max(2.0, total_duration / n), 2)
@@ -192,6 +301,7 @@ def generate_storyboard(
     return {
         "id": f"sb-{uuid.uuid4().hex[:8]}",
         "prompt": prompt.strip(),
+        "director_engine": "local_deterministic",
         "rulebook": rb["id"],
         "rulebook_name": rb["name"],
         "constraints": list(rb["constraints"]),
@@ -209,6 +319,7 @@ def build_shot_base_scene(
     spp: int = 32,
     integrator: str = "volpath",
     film: str = "rgb",
+    renderer_dir: Optional[Path] = None,
 ) -> tuple[Dict[str, Any], List[Dict[str, Any]], Dict[str, Dict[str, Any]], Dict[int, Dict[str, Any]]]:
     """Build a valid Schema v2 base scene + camera/mesh/light animation tracks for a shot."""
     rig = LIGHTING_RIGS.get(shot.get("lighting_rig", ""), LIGHTING_RIGS["chiaroscuro_ramen_shop"])
@@ -225,14 +336,37 @@ def build_shot_base_scene(
     floor_mat = "void_obsidian" if rig["id"] == "void_vortex" else "wet_wood"
     meshes.append(make_plane_mesh("floor", floor_mat, y=0.0, half_w=7.0, half_d=7.0))
 
-    # Hero subject (stylized multi-part golden rooster / hero proxy ready to swap with PLY)
+    # Hero subject: bind real Golden Rooster PLY parts when selected & present, else procedural proxy
     hero_mat = "gold_scorched" if "black_flames" in fx_layers else "gold_hero"
-    meshes.append(make_box_mesh("hero_body", hero_mat, (0.0, 0.72, 0.0), (0.68, 0.82, 0.78)))
-    meshes.append(make_box_mesh("hero_head", "gold_hero", (0.0, 1.32, -0.18), (0.34, 0.36, 0.38)))
-    meshes.append(make_pyramid_spire("hero_crest", "paper_lantern_red", (0.0, 1.5, -0.2), 0.12, 0.24, sides=4))
-
-    mesh_tracks["hero_body"] = {"bob_amp": 0.04, "bob_freq": 1.0, "rotate_y_start": -8.0, "rotate_y_end": 12.0}
-    mesh_tracks["hero_head"] = {"bob_amp": 0.05, "bob_freq": 1.0, "rotate_y_start": -12.0, "rotate_y_end": 16.0}
+    parts_dir = (renderer_dir / "scenes" / "hero_frame" / "parts") if renderer_dir else None
+    ply_parts = sorted(parts_dir.glob("*.ply")) if (shot.get("hero_asset") == "golden_rooster_hero" and parts_dir and parts_dir.is_dir()) else []
+    if ply_parts:
+        for idx_p, ply_file in enumerate(ply_parts):
+            stem = ply_file.stem
+            if "black_flame" in stem:
+                mat_name = "violet_rim_flame" if idx_p % 2 == 0 else "black_flame_core"
+            elif "crest" in stem or "wattle" in stem:
+                mat_name = "paper_lantern_red"
+            elif "armor" in stem or "scar" in stem:
+                mat_name = "gold_scorched"
+            elif "eye" in stem:
+                mat_name = "void_obsidian"
+            else:
+                mat_name = hero_mat
+            mname = f"rooster_{stem}"
+            meshes.append({
+                "name": mname,
+                "kind": "ply",
+                "material": mat_name,
+                "file": str(ply_file.resolve()),
+            })
+            mesh_tracks[mname] = {"bob_amp": 0.03, "bob_freq": 1.0, "rotate_y_start": -6.0, "rotate_y_end": 10.0}
+    else:
+        meshes.append(make_box_mesh("hero_body", hero_mat, (0.0, 0.72, 0.0), (0.68, 0.82, 0.78)))
+        meshes.append(make_box_mesh("hero_head", "gold_hero", (0.0, 1.32, -0.18), (0.34, 0.36, 0.38)))
+        meshes.append(make_pyramid_spire("hero_crest", "paper_lantern_red", (0.0, 1.5, -0.2), 0.12, 0.24, sides=4))
+        mesh_tracks["hero_body"] = {"bob_amp": 0.04, "bob_freq": 1.0, "rotate_y_start": -8.0, "rotate_y_end": 12.0}
+        mesh_tracks["hero_head"] = {"bob_amp": 0.05, "bob_freq": 1.0, "rotate_y_start": -12.0, "rotate_y_end": 16.0}
 
     # Ramen shop props (blank red lanterns + counter + instanced spilled bowls)
     if "ramen_shop_props" in fx_layers:
@@ -317,6 +451,16 @@ def build_shot_base_scene(
         },
     ]
 
+    cam_ov = shot.get("camera_overrides") or {}
+    y_off = float(cam_ov.get("y_offset") or 0.0)
+    z_off = float(cam_ov.get("z_offset") or 0.0)
+    fov_ov = cam_ov.get("fov")
+    for kf in kfs:
+        kf["position"] = [kf["position"][0], round(kf["position"][1] + y_off, 5), round(kf["position"][2] + z_off, 5)]
+        if fov_ov is not None:
+            kf["fov"] = max(15.0, min(110.0, float(fov_ov)))
+        kf["focaldistance"] = _dist(kf["position"], kf["lookAt"])
+
     media = copy.deepcopy(rig.get("media", {}))
     use_integrator = integrator if media else ("path" if integrator == "volpath" else integrator)
 
@@ -367,7 +511,7 @@ def compile_shot_sequence(
     import animate_shot  # type: ignore
 
     base_scene, kfs, mesh_tracks, light_tracks = build_shot_base_scene(
-        shot, width=width, height=height, spp=spp, film=film
+        shot, width=width, height=height, spp=spp, film=film, renderer_dir=cfg.renderer_dir
     )
     frame_paths = animate_shot.generate_animated_sequence(
         base_scene=base_scene,
@@ -384,11 +528,13 @@ def compile_shot_sequence(
     ext = "exr" if film == "gbuffer" else "png"
     pbrt_lines = 0
     for idx in check_indices:
+        parts_root = cfg.renderer_dir / "scenes" / "hero_frame" / "parts"
         v = validate_scene_json(
             cfg,
             frame_paths[idx],
             output_image_name=f"frame_{idx:04d}.{ext}",
             film=film,
+            asset_roots=[parts_root] if parts_root.is_dir() else [],
         )
         if not v["valid"]:
             raise RuntimeError(f"Fail-closed validation error on frame {idx}: {v['error']}")

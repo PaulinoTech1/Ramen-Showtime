@@ -67,6 +67,8 @@
   <span id="badge-ffmpeg" class="studio-badge badge-neutral">FFMPEG: --</span>
   <span id="badge-gpu" class="studio-badge badge-neutral">GPU: --</span>
   <span id="badge-pbrt" class="studio-badge badge-neutral">PBRT: --</span>
+  <span id="badge-telemetry" class="studio-badge badge-neutral">TELEMETRY: --</span>
+  <button type="button" id="btn-benchmark-hw" style="font-size:11px;padding:2px 7px">Benchmark HW</button>
 </div>
 
 <div id="notice" role="status" aria-live="polite">Ready. Import media files to replace the placeholders.</div>
@@ -81,6 +83,18 @@
 <section class="studio-tab-pane" data-pane="director" hidden>
   <div class="director-box">
     <h2>Prompt-to-Video AI Director (PBRT-v4 + Previz)</h2>
+    <div class="studio-controls">
+      <label class="toolbar-field">Template Vault
+        <select id="director-template">
+          <option value="">-- Pick a cutscene prompt template --</option>
+        </select>
+      </label>
+      <button type="button" id="btn-save-storyboard" disabled>Save Storyboard</button>
+      <select id="saved-storyboards-select" aria-label="Saved storyboards">
+        <option value="">-- Saved storyboards --</option>
+      </select>
+      <button type="button" id="btn-export-3090ti-bundle" disabled>Export 3090 Ti Render Bundle (.zip)</button>
+    </div>
     <textarea id="director-prompt" rows="3" placeholder="Describe your cutscene beats... e.g. Giant golden rooster falls onto the wet ramen shop floor among spilled bowls; Amaterasu black flames coil around it as lanterns gutter; dramatic close-up cluck."></textarea>
     <div class="studio-controls">
       <label class="toolbar-field">Rulebook
@@ -112,11 +126,38 @@
   <div class="director-box">
     <h2>Interactive 3D Camera Previz &amp; Schema v2 Validation</h2>
     <div id="previz-validation-info" class="readout">Compile any shot from the Prompt Director tab to inspect framing and camera splines here.</div>
-    <canvas id="previz-canvas" width="768" height="432"></canvas>
+    <div class="previz-split">
+      <canvas id="previz-canvas" width="640" height="360"></canvas>
+      <div class="lookdev-box">
+        <div id="lookdev-caption" class="readout">Look-Dev Frame (click "Render Frame" below)</div>
+        <img id="previz-lookdev-img" alt="Single-frame look-dev render" hidden>
+      </div>
+    </div>
     <div class="studio-controls">
       <button type="button" id="btn-previz-play">Play 3D Previz</button>
       <input type="range" id="previz-scrubber" min="0" max="48" value="0" style="flex:1">
       <span id="previz-frame-readout" class="readout">Frame 0 / 0</span>
+    </div>
+    <div class="studio-controls">
+      <label class="toolbar-field">FOV
+        <input type="range" id="previz-fov" min="20" max="90" step="1" value="42">
+        <span id="previz-fov-val" class="readout">42°</span>
+      </label>
+      <label class="toolbar-field">Cam Y
+        <input type="range" id="previz-cam-y" min="-1.0" max="2.0" step="0.1" value="0">
+        <span id="previz-cam-y-val" class="readout">0.0</span>
+      </label>
+      <label class="toolbar-field">Cam Z
+        <input type="range" id="previz-cam-z" min="-2.0" max="2.0" step="0.1" value="0">
+        <span id="previz-cam-z-val" class="readout">0.0</span>
+      </label>
+      <button type="button" id="btn-apply-cam-overrides">Apply Camera to Shot</button>
+      <button type="button" id="btn-render-lookdev" class="btn-primary">Render Current Frame (Look-Dev)</button>
+      <button type="button" id="btn-contact-sheet">5-Frame Contact Sheet</button>
+    </div>
+    <div id="contact-sheet-wrap" class="lookdev-box" hidden>
+      <div id="contact-sheet-caption" class="readout">5-Frame Contact Sheet</div>
+      <img id="contact-sheet-img" alt="5-frame shot contact sheet" style="width:100%;height:auto;margin-top:6px">
     </div>
   </div>
 </section>
@@ -124,7 +165,23 @@
 <section class="studio-tab-pane" data-pane="libraries" hidden>
   <div class="director-box libraries-grid">
     <div>
-      <h2>PBRT-v4 Material Presets</h2>
+      <h2>PBRT-v4 Material Studio</h2>
+      <div class="material-builder">
+        <input type="text" id="mat-name" placeholder="my_gold_material" size="16">
+        <select id="mat-type">
+          <option value="conductor">conductor (metal)</option>
+          <option value="coateddiffuse">coateddiffuse</option>
+          <option value="diffuse">diffuse</option>
+          <option value="dielectric">dielectric (glass/broth)</option>
+          <option value="subsurface">subsurface</option>
+        </select>
+        <input type="color" id="mat-color" value="#f2c44d" title="Reflectance RGB">
+        <label class="toolbar-field">Rough
+          <input type="number" id="mat-roughness" min="0" max="1" step="0.05" value="0.18" style="width:60px">
+        </label>
+        <button type="button" id="btn-save-material">Save Material</button>
+      </div>
+      <div id="mat-save-status" class="readout"></div>
       <ul id="library-materials-list" class="library-list"></ul>
     </div>
     <div>
@@ -134,6 +191,15 @@
     <div>
       <h2>Provenance-Tracked SFX (audio/)</h2>
       <ul id="library-sfx-list" class="library-list"></ul>
+    </div>
+    <div>
+      <h2>3D Hero Assets &amp; Mesh Import (.obj / .ply)</h2>
+      <ul id="library-hero-list" class="library-list"></ul>
+      <div class="studio-controls" style="margin-top:8px">
+        <input type="file" id="mesh-upload-input" accept=".obj,.ply">
+        <button type="button" id="btn-upload-mesh">Import 3D Mesh</button>
+      </div>
+      <div id="mesh-upload-status" class="readout"></div>
     </div>
   </div>
 </section>
@@ -251,6 +317,11 @@
           <option value="draft_720p">Draft 720p (Fast, CRF 23)</option>
           <option value="master_1080p" selected>Master 1080p (CRF 18)</option>
           <option value="high_1080p">High 1080p (CRF 14)</option>
+        </select>
+      </label>
+      <label class="toolbar-field">Color Grade
+        <select id="render-grade">
+          <option value="none">None (Neutral / ACES)</option>
         </select>
       </label>
       <button type="button" id="btn-render-mp4" class="btn-primary">Render Timeline to MP4</button>

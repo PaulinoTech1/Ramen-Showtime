@@ -15,9 +15,11 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from .color_grade import COLOR_GRADES, list_color_grades
 from .config import StudioConfig, load_config
+from .contact_sheet import export_portable_3090ti_bundle, generate_contact_sheet
 from .db import StudioDB
-from .director import CAMERA_PRESETS, compile_shot_sequence, generate_storyboard
+from .director import CAMERA_PRESETS, compile_shot_sequence, generate_storyboard, list_hero_assets
 from .ffmpeg_renderer import EXPORT_PRESETS, probe_media, render_project_to_mp4
 from .jobs import JobManager
 from .libraries import (
@@ -27,7 +29,9 @@ from .libraries import (
     convert_obj_to_ply,
     list_audio_library,
 )
-from .render_pipeline import QUALITY_LADDERS, estimate_render_budget, render_shot_clip
+from .render_pipeline import QUALITY_LADDERS, estimate_render_budget, render_shot_clip, render_single_lookdev_frame
+from .prompt_vault import list_prompt_templates
+from .telemetry import get_live_telemetry, run_hardware_benchmark
 from .toolchain import probe_toolchain
 from .worker_ps5killer import run_pbrt_proof_check
 
@@ -46,7 +50,32 @@ class ProjectPayload(BaseModel):
 
 class RenderRequest(BaseModel):
     preset: str = Field(default="master_1080p")
+    grade: str = Field(default="none")
     output_name: Optional[str] = None
+
+
+class CustomMaterialRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    type: str = Field(default="conductor")
+    reflectance: List[float] = Field(default=[0.95, 0.78, 0.30])
+    roughness: Optional[float] = Field(default=0.18)
+    eta: Optional[float] = Field(default=None)
+
+
+class SaveStoryboardRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    prompt: str = Field(default="")
+    storyboard: Dict[str, Any]
+
+
+class ContactSheetRequest(BaseModel):
+    shot: Dict[str, Any]
+    spp: int = Field(default=16, ge=1, le=256)
+
+
+class ExportBundleRequest(BaseModel):
+    storyboard: Dict[str, Any]
+    ladder: str = Field(default="pbrt_prod_1080p")
 
 
 class PbrtProofRequest(BaseModel):
@@ -64,6 +93,12 @@ class StoryboardRequest(BaseModel):
 class CompileShotRequest(BaseModel):
     shot: Dict[str, Any]
     ladder: str = Field(default="pbrt_prod_1080p")
+
+
+class LookdevFrameRequest(BaseModel):
+    shot: Dict[str, Any]
+    frame_index: int = Field(default=0, ge=0)
+    spp: int = Field(default=32, ge=1, le=512)
 
 
 class RenderStoryboardRequest(BaseModel):
@@ -150,6 +185,10 @@ def create_app(
                 for l in QUALITY_LADDERS.values()
             ],
             "audio_library": list_audio_library(cfg.audio_dir),
+            "hero_assets": list_hero_assets(cfg.renderer_dir),
+            "color_grades": list_color_grades(),
+            "prompt_templates": list_prompt_templates(cfg.repo_root),
+            "custom_materials": db.list_custom_materials(),
         }
 
     # ---- Phase 3: AI Director & Shot Compiler ----
@@ -514,6 +553,7 @@ def create_app(
                 assets=assets,
                 output_path=out_path,
                 preset_id=preset_id,
+                grade_id=req.grade if req.grade in COLOR_GRADES else "none",
                 progress_cb=cb,
             ),
         )
@@ -536,6 +576,125 @@ def create_app(
             ),
         )
         return {"job": job}
+
+
+    @app.post("/api/director/render-frame")
+    def api_render_lookdev_frame(req: LookdevFrameRequest) -> Dict[str, Any]:
+        out_name = f"lookdev_{_safe_filename(str(req.shot.get('id', 'shot')))}_f{req.frame_index:04d}_{uuid.uuid4().hex[:5]}.png"
+        out_png = cfg.renders_dir / out_name
+        try:
+            res = render_single_lookdev_frame(
+                cfg=cfg,
+                shot=req.shot,
+                frame_index=req.frame_index,
+                output_png=out_png,
+                spp=req.spp,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        res["url"] = f"/api/renders/{out_name}"
+        return {"lookdev": res}
+
+    @app.post("/api/jobs/{job_id}/cancel")
+    def api_cancel_job(job_id: str) -> Dict[str, Any]:
+        job = jobs.cancel(job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail="Job not found")
+        return {"job": job}
+
+
+    # ---- v1.2 Telemetry, Materials, Storyboards, Contact Sheet & 3090 Ti Bundle ----
+
+    @app.get("/api/telemetry")
+    def api_telemetry() -> Dict[str, Any]:
+        return {"telemetry": get_live_telemetry(cfg)}
+
+    @app.post("/api/telemetry/benchmark")
+    def api_benchmark() -> Dict[str, Any]:
+        return {"benchmark": run_hardware_benchmark(cfg)}
+
+    @app.get("/api/materials")
+    def api_list_materials() -> Dict[str, Any]:
+        merged = dict(MATERIAL_PRESETS)
+        merged.update(db.list_custom_materials())
+        return {"builtin": MATERIAL_PRESETS, "custom": db.list_custom_materials(), "all": merged}
+
+    @app.post("/api/materials")
+    def api_save_material(req: CustomMaterialRequest) -> Dict[str, Any]:
+        allowed_types = {"diffuse", "coateddiffuse", "conductor", "dielectric", "subsurface"}
+        if req.type not in allowed_types:
+            raise HTTPException(status_code=400, detail=f"Unsupported PBRT material type: {req.type}")
+        if len(req.reflectance) != 3 or any(c < 0.0 or c > 1.0 for c in req.reflectance):
+            raise HTTPException(status_code=400, detail="reflectance must be 3 floats in [0, 1]")
+        mat: Dict[str, Any] = {"type": req.type}
+        if req.type != "dielectric":
+            mat["reflectance"] = [round(float(c), 4) for c in req.reflectance]
+        if req.type != "diffuse" and req.roughness is not None:
+            if req.roughness < 0.0 or req.roughness > 1.0:
+                raise HTTPException(status_code=400, detail="roughness must be in [0, 1]")
+            mat["roughness"] = round(float(req.roughness), 4)
+        if req.type in ("coateddiffuse", "dielectric", "subsurface") and req.eta is not None:
+            if req.eta <= 0.0:
+                raise HTTPException(status_code=400, detail="eta must be > 0")
+            mat["eta"] = round(float(req.eta), 4)
+        clean_name = _safe_filename(req.name)
+        saved = db.upsert_custom_material(clean_name, mat)
+        return {"saved": saved, "custom": db.list_custom_materials()}
+
+    @app.delete("/api/materials/{name}")
+    def api_delete_material(name: str) -> Dict[str, Any]:
+        if not db.delete_custom_material(name):
+            raise HTTPException(status_code=404, detail="Custom material not found")
+        return {"deleted": True, "name": name}
+
+    @app.get("/api/storyboards")
+    def api_list_storyboards() -> Dict[str, Any]:
+        return {"storyboards": db.list_storyboards()}
+
+    @app.post("/api/storyboards")
+    def api_save_storyboard(req: SaveStoryboardRequest) -> Dict[str, Any]:
+        saved = db.save_storyboard(title=req.title, prompt=req.prompt, storyboard=req.storyboard)
+        return {"saved": saved}
+
+    @app.get("/api/storyboards/{sb_id}")
+    def api_get_storyboard(sb_id: str) -> Dict[str, Any]:
+        sb = db.get_storyboard(sb_id)
+        if not sb:
+            raise HTTPException(status_code=404, detail="Saved storyboard not found")
+        return sb
+
+    @app.delete("/api/storyboards/{sb_id}")
+    def api_delete_storyboard(sb_id: str) -> Dict[str, Any]:
+        if not db.delete_storyboard(sb_id):
+            raise HTTPException(status_code=404, detail="Saved storyboard not found")
+        return {"deleted": True, "id": sb_id}
+
+    @app.post("/api/director/contact-sheet")
+    def api_contact_sheet(req: ContactSheetRequest) -> Dict[str, Any]:
+        out_name = f"sheet_{_safe_filename(str(req.shot.get('id', 'shot')))}_{uuid.uuid4().hex[:5]}.png"
+        out_png = cfg.renders_dir / out_name
+        try:
+            res = generate_contact_sheet(cfg=cfg, shot=req.shot, output_png=out_png, spp=req.spp)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        res["url"] = f"/api/renders/{out_name}"
+        return {"contact_sheet": res}
+
+    @app.post("/api/director/export-3090ti-bundle")
+    def api_export_3090ti_bundle(req: ExportBundleRequest) -> Dict[str, Any]:
+        out_name = f"ramen_3090ti_bundle_{req.ladder}_{uuid.uuid4().hex[:6]}.zip"
+        out_zip = cfg.renders_dir / out_name
+        try:
+            res = export_portable_3090ti_bundle(
+                cfg=cfg,
+                storyboard=req.storyboard,
+                ladder_id=req.ladder,
+                out_zip=out_zip,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        res["url"] = f"/api/renders/{out_name}"
+        return {"bundle": res}
 
     @app.get("/api/jobs")
     def api_list_jobs(project_id: Optional[str] = None, limit: int = 30) -> Dict[str, Any]:

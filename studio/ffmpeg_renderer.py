@@ -21,6 +21,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from .color_grade import get_grade_vf
+
 
 @dataclass(frozen=True)
 class ExportPreset:
@@ -255,6 +257,7 @@ def render_project_to_mp4(
     assets: List[Dict[str, Any]],
     output_path: Path,
     preset_id: str = "master_1080p",
+    grade_id: str = "none",
     progress_cb: Optional[Callable[[float, str], None]] = None,
 ) -> Dict[str, Any]:
     """Render a Ramen Showtime project JSON + assets into a verified MP4."""
@@ -555,8 +558,10 @@ def render_project_to_mp4(
             )
 
         # 3. Final encode & mux
-        _emit(0.75, f"Encoding final MP4 ({preset.label})")
+        grade_vf = get_grade_vf(grade_id)
+        _emit(0.75, f"Encoding final MP4 ({preset.label}, grade={grade_id})")
         partial_out = output_path.with_suffix(".partial.mp4")
+        grade_args = ["-vf", f"{grade_vf},format=yuv420p"] if grade_vf else []
         _run_ffmpeg(
             [
                 ffmpeg,
@@ -571,6 +576,7 @@ def render_project_to_mp4(
                 "0:v:0",
                 "-map",
                 "1:a:0",
+                *grade_args,
                 "-c:v",
                 "libx264",
                 "-crf",
@@ -602,6 +608,7 @@ def render_project_to_mp4(
         "file_name": output_path.name,
         "output_path": str(output_path),
         "preset": preset.id,
+        "grade": grade_id,
         "fps": fps,
         "width": info["width"] or preset.width,
         "height": info["height"] or preset.height,

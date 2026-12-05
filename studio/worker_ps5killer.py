@@ -1,9 +1,4 @@
-"""PBRT-v4 scene validator and PS5Killer (RTX 3090 Ti) render worker adapter.
-
-Implements the fail-closed scene conversion check using renderer/scene_to_pbrt.py
-and encapsulates the Windows/SSH rules documented in renderer/README.md
-(CRLF .cmd wrappers, status marker files, atomic .partial outputs, --skip-existing).
-"""
+"""PBRT-v4 scene validator and PS5Killer (RTX 3090 Ti) render worker adapter."""
 
 from __future__ import annotations
 
@@ -11,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from .config import PS5KillerConfig, StudioConfig
 from .toolchain import probe_toolchain
@@ -22,6 +17,7 @@ def validate_scene_json(
     scene_json_path: Path,
     output_image_name: str = "frame_0000.exr",
     film: Optional[str] = None,
+    asset_roots: Sequence[Path] = (),
 ) -> Dict[str, Any]:
     """Validate a JSON scene via renderer/scene_to_pbrt.py without rendering."""
     converter = cfg.renderer_dir / "scene_to_pbrt.py"
@@ -40,6 +36,9 @@ def validate_scene_json(
             "--output-image",
             output_image_name,
         ]
+        for root in asset_roots:
+            if Path(root).is_dir():
+                cmd.extend(["--asset-root", str(root)])
         proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False)
         if proc.returncode != 0:
             return {
@@ -70,12 +69,7 @@ def build_windows_render_cmd(
     seed: int = 0,
     nthreads: int = 24,
 ) -> str:
-    """Generate a CRLF Windows .cmd wrapper following renderer/README.md gotchas G4-G6.
-
-    - Uses cmd.exe redirection (> log 2>&1 < NUL) to prevent PowerShell Start-Process hangs.
-    - Captures ERRORLEVEL immediately on the next line (no intervening echo/rem).
-    - Writes a status marker file so SSH disconnects never lose job completion state.
-    """
+    """Generate a CRLF Windows .cmd wrapper following renderer/README.md gotchas G4-G6."""
     args = [f'"{pbrt_exe}"']
     if use_gpu:
         args.append("--gpu")
@@ -146,7 +140,6 @@ def run_pbrt_proof_check(
             ),
         }
 
-    # Local PBRT binary is present: render a real proof frame!
     out_png = cfg.renders_dir / f"proof_{scene_path.stem}.png"
     partial_png = out_png.with_suffix(".partial.png")
     use_gpu = bool(tc["pbrt"]["gpu_support"] and tc["gpu"]["available"])
@@ -162,14 +155,12 @@ def run_pbrt_proof_check(
             str(pbrt_file),
             "--output-image",
             str(partial_png),
-            "--spp",
-            str(int(spp)),
         ]
         cproc = subprocess.run(conv_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False)
         if cproc.returncode != 0:
             raise RuntimeError(f"Converter failed: {(cproc.stderr or cproc.stdout).strip()}")
 
-        pbrt_cmd = [pbrt_bin, "--seed", "0"]
+        pbrt_cmd = [pbrt_bin, "--seed", "0", "--spp", str(int(spp))]
         if use_gpu:
             pbrt_cmd.append("--gpu")
         pbrt_cmd.extend(["--outfile", str(partial_png), str(pbrt_file)])

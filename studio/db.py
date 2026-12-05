@@ -71,6 +71,22 @@ class StudioDB:
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS custom_materials (
+                    name TEXT PRIMARY KEY,
+                    material_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS saved_storyboards (
+                    id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    prompt TEXT NOT NULL,
+                    storyboard_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
                 """
             )
 
@@ -288,3 +304,68 @@ class StudioDB:
         raw_res = d.pop("result_json")
         d["result"] = json.loads(raw_res) if raw_res else None
         return d
+
+    # ---- custom materials ----
+
+    def list_custom_materials(self) -> Dict[str, Dict[str, Any]]:
+        with self._lock, self._connect() as conn:
+            rows = conn.execute("SELECT name, material_json FROM custom_materials ORDER BY name ASC").fetchall()
+            return {r["name"]: json.loads(r["material_json"]) for r in rows}
+
+    def upsert_custom_material(self, name: str, material: Dict[str, Any]) -> Dict[str, Any]:
+        now = _utc_now()
+        payload = json.dumps(material)
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO custom_materials (name, material_json, created_at, updated_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(name) DO UPDATE SET material_json = excluded.material_json, updated_at = excluded.updated_at
+                """,
+                (name, payload, now, now),
+            )
+        return {"name": name, "material": material}
+
+    def delete_custom_material(self, name: str) -> bool:
+        with self._lock, self._connect() as conn:
+            cur = conn.execute("DELETE FROM custom_materials WHERE name = ?", (name,))
+            return cur.rowcount > 0
+
+    # ---- saved storyboards ----
+
+    def list_storyboards(self) -> List[Dict[str, Any]]:
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                "SELECT id, title, prompt, created_at, updated_at FROM saved_storyboards ORDER BY updated_at DESC"
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def get_storyboard(self, sb_id: str) -> Optional[Dict[str, Any]]:
+        with self._lock, self._connect() as conn:
+            row = conn.execute("SELECT * FROM saved_storyboards WHERE id = ?", (sb_id,)).fetchone()
+            if not row:
+                return None
+            out = dict(row)
+            out["storyboard"] = json.loads(out.pop("storyboard_json"))
+            return out
+
+    def save_storyboard(self, title: str, prompt: str, storyboard: Dict[str, Any], sb_id: Optional[str] = None) -> Dict[str, Any]:
+        sid = sb_id or storyboard.get("id") or f"sb-{uuid.uuid4().hex[:10]}"
+        now = _utc_now()
+        payload = json.dumps(storyboard)
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO saved_storyboards (id, title, prompt, storyboard_json, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET title = excluded.title, prompt = excluded.prompt,
+                    storyboard_json = excluded.storyboard_json, updated_at = excluded.updated_at
+                """,
+                (sid, title, prompt, payload, now, now),
+            )
+        return self.get_storyboard(sid)  # type: ignore[return-value]
+
+    def delete_storyboard(self, sb_id: str) -> bool:
+        with self._lock, self._connect() as conn:
+            cur = conn.execute("DELETE FROM saved_storyboards WHERE id = ?", (sb_id,))
+            return cur.rowcount > 0
