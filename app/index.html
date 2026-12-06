@@ -93,6 +93,7 @@
       <select id="saved-storyboards-select" aria-label="Saved storyboards">
         <option value="">-- Saved storyboards --</option>
       </select>
+      <button type="button" id="btn-add-shot" disabled>+ Add Shot</button>
       <button type="button" id="btn-export-3090ti-bundle" disabled>Export 3090 Ti Render Bundle (.zip)</button>
     </div>
     <textarea id="director-prompt" rows="3" placeholder="Describe your cutscene beats... e.g. Giant golden rooster falls onto the wet ramen shop floor among spilled bowls; Amaterasu black flames coil around it as lanterns gutter; dramatic close-up cluck."></textarea>
@@ -155,6 +156,10 @@
       <button type="button" id="btn-render-lookdev" class="btn-primary">Render Current Frame (Look-Dev)</button>
       <button type="button" id="btn-contact-sheet">5-Frame Contact Sheet</button>
     </div>
+    <details id="pbrt-inspector" class="lookdev-box">
+      <summary class="readout" style="cursor:pointer">Inspect Generated PBRT-v4 Directives (Frame 0) — drag on 3D canvas to orbit</summary>
+      <pre id="pbrt-code-preview" class="pbrt-code"></pre>
+    </details>
     <div id="contact-sheet-wrap" class="lookdev-box" hidden>
       <div id="contact-sheet-caption" class="readout">5-Frame Contact Sheet</div>
       <img id="contact-sheet-img" alt="5-frame shot contact sheet" style="width:100%;height:auto;margin-top:6px">
@@ -308,6 +313,8 @@
     <h2>Studio Render &amp; Project Server</h2>
     <div class="studio-controls">
       <button type="button" id="btn-studio-save">Save to Server</button>
+      <button type="button" id="btn-studio-clone">Clone Project</button>
+      <button type="button" id="btn-autosave" aria-pressed="false">Auto-Save: OFF</button>
       <select id="studio-project-select" aria-label="Saved Studio projects">
         <option value="">-- Saved projects --</option>
       </select>
@@ -323,6 +330,10 @@
         <select id="render-grade">
           <option value="none">None (Neutral / ACES)</option>
         </select>
+      </label>
+      <label class="toolbar-field"><input type="checkbox" id="render-loudnorm"> EBU R128 (-16 LUFS)</label>
+      <label class="toolbar-field">Fade (s)
+        <input type="number" id="render-master-fade" min="0" max="3" step="0.25" value="0" style="width:54px">
       </label>
       <button type="button" id="btn-render-mp4" class="btn-primary">Render Timeline to MP4</button>
       <button type="button" id="btn-pbrt-proof">Validate / Test PBRT Cornell</button>

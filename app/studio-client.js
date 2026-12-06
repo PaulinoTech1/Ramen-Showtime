@@ -23,7 +23,9 @@
     uploadedFiles: {},
     history: null,
     suppressHistory: false,
-    ws: null
+    ws: null,
+    autoSave: false,
+    autoSaveTimer: 0
   };
 
   function $(id) {
@@ -291,6 +293,8 @@
     var preset = presetSel ? presetSel.value : 'master_1080p';
     var gradeSel = $('render-grade');
     var grade = gradeSel ? gradeSel.value : 'none';
+    var loudnorm = !!($('render-loudnorm') && $('render-loudnorm').checked);
+    var masterFade = parseFloat(($('render-master-fade') && $('render-master-fade').value) || '0') || 0;
     b.setNotice('Syncing project & queuing FFmpeg render (' + preset + ')...');
     ensureServerProject()
       .then(function (proj) {
@@ -300,7 +304,7 @@
         return apiFetch('/api/projects/' + encodeURIComponent(proj.id) + '/render', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ preset: preset, grade: grade })
+          body: JSON.stringify({ preset: preset, grade: grade, loudnorm: loudnorm, master_fade_sec: masterFade })
         });
       })
       .then(function (res) {
@@ -452,6 +456,33 @@
     var btnPbrt = $('btn-pbrt-proof');
 
     if (btnSave) { btnSave.addEventListener('click', saveToServer); }
+    var btnClone = $('btn-studio-clone');
+    if (btnClone) {
+      btnClone.addEventListener('click', function () {
+        if (!studio.online) { return; }
+        ensureServerProject()
+          .then(function (proj) { return apiFetch('/api/projects/' + encodeURIComponent(proj.id) + '/clone', { method: 'POST' }); })
+          .then(function (res) {
+            studio.projectId = res.project.id;
+            bridge().setNotice('Cloned project as "' + res.project.title + '".');
+            return refreshProjectList();
+          })
+          .catch(function (err) { bridge().setNotice('Clone failed: ' + err.message); });
+      });
+    }
+    var btnAuto = $('btn-autosave');
+    if (btnAuto) {
+      btnAuto.addEventListener('click', function () {
+        studio.autoSave = !studio.autoSave;
+        btnAuto.setAttribute('aria-pressed', studio.autoSave ? 'true' : 'false');
+        btnAuto.textContent = studio.autoSave ? 'Auto-Save: ON' : 'Auto-Save: OFF';
+      });
+    }
+    window.addEventListener('ramen:project-changed', function () {
+      if (!studio.online || !studio.autoSave || !studio.projectId) { return; }
+      clearTimeout(studio.autoSaveTimer);
+      studio.autoSaveTimer = setTimeout(saveToServer, 1200);
+    });
     if (selProj) {
       selProj.addEventListener('change', function () {
         if (selProj.value) { loadFromServer(selProj.value); }

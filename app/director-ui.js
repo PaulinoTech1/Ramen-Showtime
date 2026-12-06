@@ -19,7 +19,12 @@
     activePreview: null,
     previewFrame: 0,
     previewPlaying: false,
-    previewRaf: 0
+    previewRaf: 0,
+    orbitYaw: 0,
+    orbitPitch: 0,
+    dragging: false,
+    dragX: 0,
+    dragY: 0
   };
 
   function $(id) {
@@ -251,6 +256,69 @@
         row.appendChild(heroSel);
       }
 
+      var matNames = Object.keys((state.libraries && state.libraries.materials) || {});
+      var customMats = Object.keys((state.libraries && state.libraries.custom_materials) || {});
+      var allMats = customMats.concat(matNames);
+      if (allMats.length) {
+        var matSel = document.createElement('select');
+        var defOpt = document.createElement('option');
+        defOpt.value = '';
+        defOpt.textContent = 'Hero Mat: Auto';
+        matSel.appendChild(defOpt);
+        allMats.forEach(function (mn) {
+          var o = document.createElement('option');
+          o.value = mn;
+          o.textContent = 'Mat: ' + mn;
+          if (shot.hero_material === mn) { o.selected = true; }
+          matSel.appendChild(o);
+        });
+        matSel.addEventListener('change', function () { shot.hero_material = matSel.value || null; });
+        row.appendChild(matSel);
+      }
+
+      var btnUp = document.createElement('button');
+      btnUp.type = 'button';
+      btnUp.textContent = 'Up';
+      btnUp.disabled = idx === 0;
+      btnUp.addEventListener('click', function () {
+        var arr = state.storyboard.shots;
+        var tmp = arr[idx - 1]; arr[idx - 1] = arr[idx]; arr[idx] = tmp;
+        renderStoryboard();
+      });
+      row.appendChild(btnUp);
+
+      var btnDown = document.createElement('button');
+      btnDown.type = 'button';
+      btnDown.textContent = 'Down';
+      btnDown.disabled = idx === state.storyboard.shots.length - 1;
+      btnDown.addEventListener('click', function () {
+        var arr = state.storyboard.shots;
+        var tmp = arr[idx + 1]; arr[idx + 1] = arr[idx]; arr[idx] = tmp;
+        renderStoryboard();
+      });
+      row.appendChild(btnDown);
+
+      var btnDup = document.createElement('button');
+      btnDup.type = 'button';
+      btnDup.textContent = 'Dup';
+      btnDup.addEventListener('click', function () {
+        var copy = JSON.parse(JSON.stringify(shot));
+        copy.id = 'shot-dup-' + Date.now().toString(36);
+        state.storyboard.shots.splice(idx + 1, 0, copy);
+        renderStoryboard();
+      });
+      row.appendChild(btnDup);
+
+      var btnDel = document.createElement('button');
+      btnDel.type = 'button';
+      btnDel.textContent = 'Del';
+      btnDel.disabled = state.storyboard.shots.length <= 1;
+      btnDel.addEventListener('click', function () {
+        state.storyboard.shots.splice(idx, 1);
+        renderStoryboard();
+      });
+      row.appendChild(btnDel);
+
       var btnPrev = document.createElement('button');
       btnPrev.type = 'button';
       btnPrev.textContent = 'Compile & 3D Previz';
@@ -268,7 +336,7 @@
       container.appendChild(card);
     });
 
-    ['btn-render-storyboard', 'btn-save-storyboard', 'btn-export-3090ti-bundle'].forEach(function (id) {
+    ['btn-render-storyboard', 'btn-save-storyboard', 'btn-export-3090ti-bundle', 'btn-add-shot'].forEach(function (id) {
       var b = $(id);
       if (b) { b.disabled = false; }
     });
@@ -325,6 +393,9 @@
             comp.total_frames + ' frames | ' + comp.pbrt_lines_per_frame +
             ' PBRT lines/frame | Est. 3090 Ti: ~' + comp.budget.est_minutes_3090ti + ' min';
         }
+        var pbrtPre = $('pbrt-code-preview');
+        if (pbrtPre) { pbrtPre.textContent = comp.pbrt_sample || '(No PBRT sample available)'; }
+        state.orbitYaw = 0; state.orbitPitch = 0;
         switchTab('previz');
         drawPreviewFrame(0);
         setStatus('Shot compiled & validated against scene_to_pbrt.py.');
@@ -448,6 +519,21 @@
     ctx.fillRect(0, 0, w, h);
 
     var cam = evalCam(p.keyframes, frame);
+    if (state.orbitYaw !== 0 || state.orbitPitch !== 0) {
+      var rel = sub3(cam.position, cam.lookAt);
+      var r = Math.sqrt(dot3(rel, rel)) || 3.0;
+      var yaw = Math.atan2(rel[0], rel[2]) + state.orbitYaw;
+      var pitch = Math.max(-1.2, Math.min(1.2, Math.asin(Math.max(-1, Math.min(1, rel[1] / r))) + state.orbitPitch));
+      cam = {
+        position: [
+          cam.lookAt[0] + r * Math.cos(pitch) * Math.sin(yaw),
+          cam.lookAt[1] + r * Math.sin(pitch),
+          cam.lookAt[2] + r * Math.cos(pitch) * Math.cos(yaw)
+        ],
+        lookAt: cam.lookAt,
+        fov: cam.fov
+      };
+    }
     var fwd = norm3(sub3(cam.lookAt, cam.position));
     var right = norm3(cross3(fwd, [0, 1, 0]));
     var up = cross3(right, fwd);
@@ -829,6 +915,46 @@
     if (btnSaveMat) { btnSaveMat.addEventListener('click', handleSaveCustomMaterial); }
     var btnBench = $('btn-benchmark-hw');
     if (btnBench) { btnBench.addEventListener('click', runHardwareBenchmark); }
+    var btnAddShot = $('btn-add-shot');
+    if (btnAddShot) {
+      btnAddShot.addEventListener('click', function () {
+        if (!state.storyboard) { return; }
+        var n = state.storyboard.shots.length + 1;
+        state.storyboard.shots.push({
+          id: 'shot-' + n + '-' + Date.now().toString(36),
+          index: n,
+          name: 'Shot ' + n + ': New Beat',
+          beat: 'New cinematic beat',
+          start: 0,
+          duration: 3.0,
+          fps: state.storyboard.fps || 24,
+          camera_preset: 'dolly_in',
+          lighting_rig: 'chiaroscuro_ramen_shop',
+          hero_asset: 'golden_rooster_hero',
+          fx_layers: ['ramen_shop_props'],
+          motion_blur: true,
+          focus_pull: true,
+          sfx_cues: [],
+          backend: 'pbrt_gpu'
+        });
+        renderStoryboard();
+      });
+    }
+    var pCanvas = $('previz-canvas');
+    if (pCanvas) {
+      pCanvas.addEventListener('pointerdown', function (e) {
+        state.dragging = true; state.dragX = e.clientX; state.dragY = e.clientY;
+        pCanvas.setPointerCapture(e.pointerId);
+      });
+      pCanvas.addEventListener('pointermove', function (e) {
+        if (!state.dragging || !state.activePreview) { return; }
+        state.orbitYaw += (e.clientX - state.dragX) * 0.01;
+        state.orbitPitch += (e.clientY - state.dragY) * 0.008;
+        state.dragX = e.clientX; state.dragY = e.clientY;
+        drawPreviewFrame(state.previewFrame);
+      });
+      pCanvas.addEventListener('pointerup', function () { state.dragging = false; });
+    }
 
     if (window.location.protocol === 'file:') { return; }
 

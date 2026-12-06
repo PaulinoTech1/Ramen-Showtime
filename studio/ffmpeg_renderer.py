@@ -258,6 +258,8 @@ def render_project_to_mp4(
     output_path: Path,
     preset_id: str = "master_1080p",
     grade_id: str = "none",
+    loudnorm: bool = False,
+    master_fade_sec: float = 0.0,
     progress_cb: Optional[Callable[[float, str], None]] = None,
 ) -> Dict[str, Any]:
     """Render a Ramen Showtime project JSON + assets into a verified MP4."""
@@ -561,7 +563,20 @@ def render_project_to_mp4(
         grade_vf = get_grade_vf(grade_id)
         _emit(0.75, f"Encoding final MP4 ({preset.label}, grade={grade_id})")
         partial_out = output_path.with_suffix(".partial.mp4")
-        grade_args = ["-vf", f"{grade_vf},format=yuv420p"] if grade_vf else []
+        vf_parts = []
+        if grade_vf:
+            vf_parts.append(grade_vf)
+        if master_fade_sec > 0.05 and total_duration > master_fade_sec * 2.1:
+            vf_parts.append(f"fade=t=in:st=0:d={master_fade_sec:.3f}")
+            vf_parts.append(f"fade=t=out:st={max(0.0, total_duration - master_fade_sec):.3f}:d={master_fade_sec:.3f}")
+        grade_args = ["-vf", ",".join(vf_parts + ["format=yuv420p"])] if vf_parts else []
+        af_master = []
+        if loudnorm:
+            af_master.append("loudnorm=I=-16:TP=-1.5:LRA=11")
+        if master_fade_sec > 0.05 and total_duration > master_fade_sec * 2.1:
+            af_master.append(f"afade=t=in:st=0:d={master_fade_sec:.3f}")
+            af_master.append(f"afade=t=out:st={max(0.0, total_duration - master_fade_sec):.3f}:d={master_fade_sec:.3f}")
+        audio_master_args = ["-af", ",".join(af_master)] if af_master else []
         _run_ffmpeg(
             [
                 ffmpeg,
@@ -587,6 +602,7 @@ def render_project_to_mp4(
                 "yuv420p",
                 "-movflags",
                 "+faststart",
+                *audio_master_args,
                 "-c:a",
                 "aac",
                 "-b:a",
@@ -609,6 +625,8 @@ def render_project_to_mp4(
         "output_path": str(output_path),
         "preset": preset.id,
         "grade": grade_id,
+        "loudnorm": bool(loudnorm),
+        "master_fade_sec": float(master_fade_sec),
         "fps": fps,
         "width": info["width"] or preset.width,
         "height": info["height"] or preset.height,

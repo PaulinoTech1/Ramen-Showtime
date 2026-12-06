@@ -394,5 +394,79 @@ class TestRamenStudio(unittest.TestCase):
         self.assertGreater(len(z.content), 2000)
 
 
+    def test_v20_real_ply_previz_custom_material_and_uploaded_hero(self) -> None:
+        from studio.ply_loader import load_ascii_ply
+
+        body_ply = REPO_ROOT / "renderer" / "scenes" / "hero_frame" / "parts" / "body.ply"
+        parsed = load_ascii_ply(body_ply)
+        self.assertGreater(parsed["vertex_count"], 20)
+        self.assertGreater(parsed["triangle_count"], 20)
+
+        # Save a custom material and bind it to the real Golden Rooster PLY shot
+        self.assertEqual(
+            self.client.post(
+                "/api/materials",
+                json={"name": "v2_obsidian_gold", "type": "conductor", "reflectance": [0.95, 0.72, 0.22], "roughness": 0.1},
+            ).status_code,
+            200,
+        )
+        shot = {
+            "id": "v2-rooster",
+            "name": "Real PLY Previz",
+            "beat": "Golden rooster with custom material",
+            "duration": 1.5,
+            "fps": 24,
+            "camera_preset": "dolly_in",
+            "lighting_rig": "chiaroscuro_ramen_shop",
+            "hero_asset": "golden_rooster_hero",
+            "hero_material": "v2_obsidian_gold",
+            "fx_layers": ["ramen_shop_props"],
+            "motion_blur": True,
+            "focus_pull": True,
+        }
+        comp = self.client.post("/api/director/compile-shot", json={"shot": shot, "ladder": "pbrt_prod_1080p"})
+        self.assertEqual(comp.status_code, 200, msg=comp.text)
+        cdata = comp.json()["compiled"]
+        # Verify real PLY rooster parts are loaded into browser 3D preview meshes!
+        preview_names = [m["name"] for m in cdata["preview"]["meshes"]]
+        self.assertIn("rooster_body", preview_names)
+        self.assertIn("WorldBegin", cdata["pbrt_sample"])
+        self.assertIn("[0.95 0.72 0.22]", cdata["pbrt_sample"])
+
+        # Upload a custom .obj mesh, verify it appears in /api/libraries hero_assets, and compile a shot using it
+        proj = self.client.post(
+            "/api/projects",
+            json={"title": "Custom Hero Proj", "fps": 24, "data": {"title": "Custom Hero Proj", "fps": 24, "clips": [], "markers": []}},
+        ).json()["project"]
+        pid = proj["id"]
+        obj_bytes = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 2 3\nf 1 2 4\n"
+        up = self.client.post(f"/api/projects/{pid}/import-mesh", files={"file": ("custom_boss.obj", obj_bytes, "text/plain")})
+        self.assertEqual(up.status_code, 200, msg=up.text)
+        aid = up.json()["asset"]["id"]
+
+        lib = self.client.get("/api/libraries").json()
+        hero_ids = [h["id"] for h in lib["hero_assets"]]
+        self.assertIn(f"custom_mesh:{aid}", hero_ids)
+
+        shot_custom = dict(shot, id="v2-custom-mesh", hero_asset=f"custom_mesh:{aid}")
+        comp2 = self.client.post("/api/director/compile-shot", json={"shot": shot_custom, "ladder": "pbrt_draft_360p"})
+        self.assertEqual(comp2.status_code, 200, msg=comp2.text)
+        self.assertIn("custom_hero_mesh", [m["name"] for m in comp2.json()["compiled"]["preview"]["meshes"]])
+
+        # Project clone & asset delete & job frames endpoints
+        cloned = self.client.post(f"/api/projects/{pid}/clone")
+        self.assertEqual(cloned.status_code, 200)
+        self.assertIn("(Copy)", cloned.json()["project"]["title"])
+
+        del_a = self.client.delete(f"/api/assets/{aid}")
+        self.assertEqual(del_a.status_code, 200)
+
+        proof = self.client.post(f"/api/projects/{pid}/pbrt-proof", json={"scene_name": "cornell.json", "spp": 16}).json()["job"]
+        self._wait_job(proof["id"])
+        frames_res = self.client.get(f"/api/jobs/{proof['id']}/frames")
+        self.assertEqual(frames_res.status_code, 200)
+        self.assertIsInstance(frames_res.json()["frames"], list)
+
+
 if __name__ == "__main__":
     unittest.main()

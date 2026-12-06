@@ -953,3 +953,23 @@ main {
   align-items: center;
   margin-bottom: 8px;
 }
+
+.pbrt-code {
+  max-height: 220px;
+  overflow: auto;
+  background: #0b0c10;
+  color: #cfe0ff;
+  padding: 8px;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
+  border-radius: 4px;
+  margin: 8px 0 0 0;
+}
+
+#previz-canvas {
+  cursor: grab;
+}
+
+#previz-canvas:active {
+  cursor: grabbing;
+}

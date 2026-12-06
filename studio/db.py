@@ -28,6 +28,8 @@ class StudioDB:
         conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
+        conn.execute("PRAGMA journal_mode = WAL;")
+        conn.execute("PRAGMA busy_timeout = 5000;")
         return conn
 
     def _init_schema(self) -> None:
@@ -77,6 +79,17 @@ class StudioDB:
                     material_json TEXT NOT NULL,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS render_frames (
+                    job_id TEXT NOT NULL,
+                    frame_index INTEGER NOT NULL,
+                    status TEXT NOT NULL,
+                    elapsed_sec REAL NOT NULL DEFAULT 0,
+                    device TEXT NOT NULL DEFAULT 'cpu',
+                    denoised INTEGER NOT NULL DEFAULT 0,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (job_id, frame_index)
                 );
 
                 CREATE TABLE IF NOT EXISTS saved_storyboards (
@@ -369,3 +382,65 @@ class StudioDB:
         with self._lock, self._connect() as conn:
             cur = conn.execute("DELETE FROM saved_storyboards WHERE id = ?", (sb_id,))
             return cur.rowcount > 0
+
+    # ---- asset management & mesh lookup ----
+
+    def delete_asset(self, asset_id: str) -> Optional[Dict[str, Any]]:
+        asset = self.get_asset(asset_id)
+        if not asset:
+            return None
+        with self._lock, self._connect() as conn:
+            conn.execute("DELETE FROM assets WHERE id = ?", (asset_id,))
+        return asset
+
+    def list_mesh_assets(self) -> List[Dict[str, Any]]:
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM assets WHERE kind = 'mesh' ORDER BY created_at DESC"
+            ).fetchall()
+            out = []
+            for r in rows:
+                d = dict(r)
+                d["has_audio"] = bool(d["has_audio"])
+                out.append(d)
+            return out
+
+    # ---- frame-level render telemetry ----
+
+    def record_frame(
+        self,
+        job_id: str,
+        frame_index: int,
+        status: str,
+        elapsed_sec: float = 0.0,
+        device: str = "cpu",
+        denoised: bool = False,
+    ) -> None:
+        now = _utc_now()
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO render_frames (job_id, frame_index, status, elapsed_sec, device, denoised, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(job_id, frame_index) DO UPDATE SET
+                    status = excluded.status,
+                    elapsed_sec = excluded.elapsed_sec,
+                    device = excluded.device,
+                    denoised = excluded.denoised,
+                    updated_at = excluded.updated_at
+                """,
+                (job_id, int(frame_index), status, float(elapsed_sec), device, 1 if denoised else 0, now),
+            )
+
+    def list_job_frames(self, job_id: str) -> List[Dict[str, Any]]:
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM render_frames WHERE job_id = ? ORDER BY frame_index ASC",
+                (job_id,),
+            ).fetchall()
+            out = []
+            for r in rows:
+                d = dict(r)
+                d["denoised"] = bool(d["denoised"])
+                out.append(d)
+            return out

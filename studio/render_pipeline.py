@@ -16,6 +16,7 @@ from .config import StudioConfig
 from .director import compile_shot_sequence
 from .ffmpeg_renderer import compute_rms_table, probe_media
 from .libraries import LIGHTING_RIGS
+from .ply_loader import load_ascii_ply
 from .toolchain import probe_toolchain
 
 
@@ -176,6 +177,13 @@ def _render_previz_frame_ppm(scene: Dict[str, Any], bg_rgb: List[int], width: in
     for mesh in scene.get("meshes", []):
         positions = mesh.get("positions")
         indices = mesh.get("indices")
+        if (not positions or not indices) and mesh.get("kind") == "ply" and mesh.get("file"):
+            try:
+                ply_data = load_ascii_ply(Path(mesh["file"]), max_triangles=1200)
+                positions = ply_data["positions"]
+                indices = ply_data["indices"]
+            except Exception:
+                continue
         if not positions or not indices:
             continue
         tf = mesh.get("transform") or mesh.get("transformStart")

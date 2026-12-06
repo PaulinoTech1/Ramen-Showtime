@@ -26,6 +26,7 @@ from .libraries import (
     make_plane_mesh,
     make_pyramid_spire,
 )
+from .ply_loader import load_ascii_ply
 from .worker_ps5killer import validate_scene_json
 
 
@@ -35,7 +36,7 @@ import os
 import urllib.request
 
 
-def list_hero_assets(renderer_dir: Path) -> List[Dict[str, Any]]:
+def list_hero_assets(renderer_dir: Path, uploaded_meshes: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
     """Discover built-in hero 3D geometry sets (including real Golden Rooster PLY parts)."""
     parts_dir = renderer_dir / "scenes" / "hero_frame" / "parts"
     plys = sorted(parts_dir.glob("*.ply")) if parts_dir.is_dir() else []
@@ -58,6 +59,17 @@ def list_hero_assets(renderer_dir: Path) -> List[Dict[str, Any]]:
                 "parts_dir": str(parts_dir),
             },
         )
+    for m in (uploaded_meshes or []):
+        if Path(m["stored_path"]).is_file():
+            assets.append(
+                {
+                    "id": f"custom_mesh:{m['id']}",
+                    "label": f"Uploaded Mesh: {m['file_name']}",
+                    "kind": "custom_ply",
+                    "part_count": 1,
+                    "path": m["stored_path"],
+                }
+            )
     return assets
 
 
@@ -320,6 +332,8 @@ def build_shot_base_scene(
     integrator: str = "volpath",
     film: str = "rgb",
     renderer_dir: Optional[Path] = None,
+    custom_materials: Optional[Dict[str, Dict[str, Any]]] = None,
+    custom_mesh_path: Optional[Path] = None,
 ) -> tuple[Dict[str, Any], List[Dict[str, Any]], Dict[str, Dict[str, Any]], Dict[int, Dict[str, Any]]]:
     """Build a valid Schema v2 base scene + camera/mesh/light animation tracks for a shot."""
     rig = LIGHTING_RIGS.get(shot.get("lighting_rig", ""), LIGHTING_RIGS["chiaroscuro_ramen_shop"])
@@ -327,6 +341,8 @@ def build_shot_base_scene(
     fx_layers = set(shot.get("fx_layers") or [])
 
     materials = copy.deepcopy(MATERIAL_PRESETS)
+    if custom_materials:
+        materials.update(copy.deepcopy(custom_materials))
     meshes: List[Dict[str, Any]] = []
     instances: List[Dict[str, Any]] = []
     mesh_tracks: Dict[str, Dict[str, Any]] = {}
@@ -337,10 +353,19 @@ def build_shot_base_scene(
     meshes.append(make_plane_mesh("floor", floor_mat, y=0.0, half_w=7.0, half_d=7.0))
 
     # Hero subject: bind real Golden Rooster PLY parts when selected & present, else procedural proxy
-    hero_mat = "gold_scorched" if "black_flames" in fx_layers else "gold_hero"
+    override_mat = shot.get("hero_material")
+    hero_mat = override_mat if (override_mat and override_mat in materials) else ("gold_scorched" if "black_flames" in fx_layers else "gold_hero")
     parts_dir = (renderer_dir / "scenes" / "hero_frame" / "parts") if renderer_dir else None
     ply_parts = sorted(parts_dir.glob("*.ply")) if (shot.get("hero_asset") == "golden_rooster_hero" and parts_dir and parts_dir.is_dir()) else []
-    if ply_parts:
+    if custom_mesh_path and Path(custom_mesh_path).is_file():
+        meshes.append({
+            "name": "custom_hero_mesh",
+            "kind": "ply",
+            "material": hero_mat,
+            "file": str(Path(custom_mesh_path).resolve()),
+        })
+        mesh_tracks["custom_hero_mesh"] = {"bob_amp": 0.03, "bob_freq": 1.0, "rotate_y_start": -12.0, "rotate_y_end": 18.0}
+    elif ply_parts:
         for idx_p, ply_file in enumerate(ply_parts):
             stem = ply_file.stem
             if "black_flame" in stem:
@@ -503,6 +528,8 @@ def compile_shot_sequence(
     height: int = 720,
     spp: int = 32,
     film: str = "rgb",
+    custom_materials: Optional[Dict[str, Dict[str, Any]]] = None,
+    custom_mesh_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Compile a shot into per-frame Schema v2 JSONs and validate fail-closed against scene_to_pbrt.py."""
     renderer_dir = str(cfg.renderer_dir)
@@ -511,7 +538,8 @@ def compile_shot_sequence(
     import animate_shot  # type: ignore
 
     base_scene, kfs, mesh_tracks, light_tracks = build_shot_base_scene(
-        shot, width=width, height=height, spp=spp, film=film, renderer_dir=cfg.renderer_dir
+        shot, width=width, height=height, spp=spp, film=film, renderer_dir=cfg.renderer_dir,
+        custom_materials=custom_materials, custom_mesh_path=custom_mesh_path,
     )
     frame_paths = animate_shot.generate_animated_sequence(
         base_scene=base_scene,
@@ -529,12 +557,13 @@ def compile_shot_sequence(
     pbrt_lines = 0
     for idx in check_indices:
         parts_root = cfg.renderer_dir / "scenes" / "hero_frame" / "parts"
+        roots = [r for r in (parts_root, cfg.assets_dir) if r.is_dir()]
         v = validate_scene_json(
             cfg,
             frame_paths[idx],
             output_image_name=f"frame_{idx:04d}.{ext}",
             film=film,
-            asset_roots=[parts_root] if parts_root.is_dir() else [],
+            asset_roots=roots,
         )
         if not v["valid"]:
             raise RuntimeError(f"Fail-closed validation error on frame {idx}: {v['error']}")
@@ -546,14 +575,39 @@ def compile_shot_sequence(
     for m in base_scene["meshes"]:
         mat = base_scene["materials"].get(m["material"], {})
         col = mat.get("reflectance", mat.get("color", [0.7, 0.7, 0.7]))
+        pos_list = m.get("positions", [])
+        idx_list = m.get("indices", [])
+        if m.get("kind") == "ply" and m.get("file"):
+            try:
+                ply_data = load_ascii_ply(Path(m["file"]), max_triangles=1200)
+                pos_list = ply_data["positions"]
+                idx_list = ply_data["indices"]
+            except Exception:
+                continue
+        if not pos_list or not idx_list:
+            continue
         preview_meshes.append(
             {
                 "name": m["name"],
                 "color": [int(max(0, min(1, c)) * 255) for c in col] if isinstance(col, list) else [180, 180, 180],
-                "positions": m.get("positions", []),
-                "indices": m.get("indices", []),
+                "positions": pos_list,
+                "indices": idx_list,
             }
         )
+
+    # Generate a readable PBRT-v4 snippet for frame 0 so users can inspect directives in Tab 2
+    import subprocess as _sp
+    pbrt_sample = ""
+    try:
+        sample_pbrt_path = out_dir / "frame_0000_preview.pbrt"
+        cmd = [sys.executable, str(cfg.renderer_dir / "scene_to_pbrt.py"), str(frame_paths[0]), str(sample_pbrt_path), "--output-image", f"frame_0000.{ext}"]
+        for r in (cfg.renderer_dir / "scenes" / "hero_frame" / "parts", cfg.assets_dir):
+            if r.is_dir():
+                cmd.extend(["--asset-root", str(r)])
+        if _sp.run(cmd, stdout=_sp.PIPE, stderr=_sp.PIPE).returncode == 0 and sample_pbrt_path.is_file():
+            pbrt_sample = "\n".join(sample_pbrt_path.read_text(encoding="utf-8").splitlines()[:120])
+    except Exception:
+        pbrt_sample = ""
 
     return {
         "shot_id": shot["id"],
@@ -561,6 +615,7 @@ def compile_shot_sequence(
         "total_frames": len(frame_paths),
         "validated_frames": len(check_indices),
         "pbrt_lines_per_frame": pbrt_lines,
+        "pbrt_sample": pbrt_sample,
         "camera_keyframes": kfs,
         "preview": {
             "bg_rgb": rig["bg_rgb"],

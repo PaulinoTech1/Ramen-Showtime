@@ -51,6 +51,8 @@ class ProjectPayload(BaseModel):
 class RenderRequest(BaseModel):
     preset: str = Field(default="master_1080p")
     grade: str = Field(default="none")
+    loudnorm: bool = Field(default=False)
+    master_fade_sec: float = Field(default=0.0, ge=0.0, le=5.0)
     output_name: Optional[str] = None
 
 
@@ -185,7 +187,7 @@ def create_app(
                 for l in QUALITY_LADDERS.values()
             ],
             "audio_library": list_audio_library(cfg.audio_dir),
-            "hero_assets": list_hero_assets(cfg.renderer_dir),
+            "hero_assets": list_hero_assets(cfg.renderer_dir, uploaded_meshes=db.list_mesh_assets()),
             "color_grades": list_color_grades(),
             "prompt_templates": list_prompt_templates(cfg.repo_root),
             "custom_materials": db.list_custom_materials(),
@@ -219,6 +221,12 @@ def create_app(
         shot_id = _safe_filename(str(shot.get("id") or f"shot_{uuid.uuid4().hex[:6]}"))
         out_dir = cfg.jobs_dir / f"compiled_{shot_id}"
         try:
+            custom_mesh_path = None
+            ha = str(shot.get("hero_asset") or "")
+            if ha.startswith("custom_mesh:"):
+                a = db.get_asset(ha.split(":", 1)[1])
+                if a and Path(a["stored_path"]).is_file():
+                    custom_mesh_path = Path(a["stored_path"])
             compiled = compile_shot_sequence(
                 cfg=cfg,
                 shot=shot,
@@ -227,6 +235,8 @@ def create_app(
                 height=ladder.height,
                 spp=ladder.spp,
                 film=ladder.film,
+                custom_materials=db.list_custom_materials(),
+                custom_mesh_path=custom_mesh_path,
             )
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -554,6 +564,8 @@ def create_app(
                 output_path=out_path,
                 preset_id=preset_id,
                 grade_id=req.grade if req.grade in COLOR_GRADES else "none",
+                loudnorm=req.loudnorm,
+                master_fade_sec=req.master_fade_sec,
                 progress_cb=cb,
             ),
         )
@@ -699,6 +711,43 @@ def create_app(
     @app.get("/api/jobs")
     def api_list_jobs(project_id: Optional[str] = None, limit: int = 30) -> Dict[str, Any]:
         return {"jobs": db.list_jobs(project_id=project_id, limit=limit)}
+
+
+    @app.post("/api/projects/{project_id}/clone")
+    def api_clone_project(project_id: str) -> Dict[str, Any]:
+        orig = db.get_project(project_id)
+        if not orig:
+            raise HTTPException(status_code=404, detail="Project not found")
+        new_title = f"{orig['title']} (Copy)"
+        cloned_data = dict(orig["data"])
+        cloned_data["title"] = new_title
+        cloned = db.create_project(title=new_title, fps=orig["fps"], data=cloned_data)
+        for a in db.list_assets(project_id):
+            db.add_asset(
+                project_id=cloned["id"],
+                file_name=a["file_name"],
+                kind=a["kind"],
+                stored_path=a["stored_path"],
+                duration=a["duration"],
+                width=a["width"],
+                height=a["height"],
+                has_audio=a["has_audio"],
+                size_bytes=a["size_bytes"],
+            )
+        return {"project": cloned}
+
+    @app.delete("/api/assets/{asset_id}")
+    def api_delete_asset(asset_id: str) -> Dict[str, Any]:
+        deleted = db.delete_asset(asset_id)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Asset not found")
+        return {"deleted": True, "id": asset_id, "file_name": deleted["file_name"]}
+
+    @app.get("/api/jobs/{job_id}/frames")
+    def api_list_job_frames(job_id: str) -> Dict[str, Any]:
+        if not db.get_job(job_id):
+            raise HTTPException(status_code=404, detail="Job not found")
+        return {"frames": db.list_job_frames(job_id)}
 
     @app.get("/api/jobs/{job_id}")
     def api_get_job(job_id: str) -> Dict[str, Any]:
