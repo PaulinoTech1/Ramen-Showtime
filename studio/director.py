@@ -362,7 +362,7 @@ def build_shot_base_scene(
             "name": "custom_hero_mesh",
             "kind": "ply",
             "material": hero_mat,
-            "file": str(Path(custom_mesh_path).resolve()),
+            "file": Path(custom_mesh_path).resolve().as_posix(),
         })
         mesh_tracks["custom_hero_mesh"] = {"bob_amp": 0.03, "bob_freq": 1.0, "rotate_y_start": -12.0, "rotate_y_end": 18.0}
     elif ply_parts:
@@ -383,7 +383,7 @@ def build_shot_base_scene(
                 "name": mname,
                 "kind": "ply",
                 "material": mat_name,
-                "file": str(ply_file.resolve()),
+                "file": ply_file.resolve().as_posix(),
             })
             mesh_tracks[mname] = {"bob_amp": 0.03, "bob_freq": 1.0, "rotate_y_start": -6.0, "rotate_y_end": 10.0}
     else:
